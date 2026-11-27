@@ -21,7 +21,7 @@ error wrong_role: rename is not available in a clean-room session (clean tools: 
 
 An unbound session gets `error unbound: no project is open. projects: demo, other.` for every write tool.
 
-- airlock does not ask the user for approval before a write. The tools make no MCP elicitation request. The approval mechanism of this server is `require_spec_review`, and it applies to specifications only ([Tools-Specifications](Tools-Specifications)).
+- airlock does not ask the user for approval before a write. The tools make no MCP elicitation request. The only elicitation in this server is the approval of specifications (`spec_write` with `status=final` and `spec_export`) when `require_spec_review` is on ([Tools-Specifications](Tools-Specifications)).
 
 ## How a write works
 

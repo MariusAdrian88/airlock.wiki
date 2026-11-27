@@ -355,7 +355,7 @@ The rows that these sources give in `spec_provenance` (the dirty side only):
 |---|---|
 | `spec_has_code` | Fenced code blocks. C, C#, Pascal, IL and Python statement shapes (also inside backticks, in table cells and after a trailing comment). One-line `if (...) stmt;` and `{ stmt; }` blocks |
 | `spec_has_ghidra_names` | Ghidra artefact names: `FUN_`, `thunk_FUN_`, `DAT_`, `s_..._<addr>`, `switchD_`, `puVar3`, `uStack_`, `param_1`, `local_`, `field_0x..`, `undefined4` |
-| `spec_has_bytes` | 16 or more consecutive hex bytes. Also 4 or more adjacent 8-digit hex words, 12 or more decimal byte values in a row, and a base64 run of 24 or more characters with mixed case and digits |
+| `spec_has_bytes` | 16 or more consecutive hex bytes. When the project keeps a copy of its program, only a run that occurs in the program (or one longer than 256 bytes) is refused, so a synthetic test vector passes. Also 4 or more adjacent 8-digit hex words, 12 or more decimal byte values in a row, and a base64 run of 24 or more characters with mixed case and digits |
 | `spec_has_address` | A hex address inside the image range of any binary of the project, or a zero-padded 64-bit user-space pointer. A decimal number only when a word such as "at" or "address" marks it as an address |
 
 The "image range" of a binary is from its image base to the highest known function or string address plus 1 MB.
@@ -549,7 +549,18 @@ The checksum is the sum of all bytes ... (2400 characters)
 
 The check box looks different in each client.
 
-The rules:
+### Two protocol eras
+
+The prompt is the same in both eras. The way it reaches the client is different. The server checks the protocol version of the session.
+
+| Protocol | How the prompt works |
+|---|---|
+| Up to 2025-11-25 | The server sends an elicitation request while the tool call runs, and waits for the answer. |
+| 2026-07-28 and later | A server may not send a request in the middle of a call. The tool returns an "input required" result with the same prompt. The client shows it to the user, then calls the tool again with the answer (`input_responses`) and a `request_state`. |
+
+In the new era the tool runs again from the start and builds the same question. It stores nothing before the user has answered, so the second run is safe. The server accepts an answer only under a key that is a sha256 digest of the question text and the full text of the specs. The `request_state` must be the same digest. The digest does not hold any spec text. A forged `request_state`, an answer for another question, or a changed spec body gives no yes: the server asks again. A client can therefore not approve something other than what the prompt showed.
+
+The rules for both eras:
 
 - Only the answer `accept` with `approve` checked counts as a yes. `Decline`, `cancel`, an unchecked box, an error and a client without elicitation all give `error needs_approval`, as before. The same error text applies.
 - A yes has the same effect as `airlock spec-approve --yes`. For `spec_export`, the `reviewed` specs become `final` and the export publishes them. For `spec_write`, the new spec is stored as `final`.
@@ -865,7 +876,17 @@ default_permissions = "airlock-clean"
 
 - **Checked with `codex sandbox`** (Codex CLI 0.172.0, Windows). A shell read of a denied folder or file fails with `access denied`, and the workspace stays writable. The sandbox enforces `deny` on every process that it runs, so the profile covers shell commands too.
 - **The first line is a marker.** airlock writes the file when it is missing, or when it still starts with the first line above. In that case each `project_create` writes it again. A file without that line is never changed. Remove the line to keep your own edits.
-- **Not verified:** that Codex loads a project file `clean\.codex\config.toml` in a real session. `codex sandbox` ignores that file. If Codex does not read it, put the same table in `C:\Users\<user>\.codex\config.toml`.
+- **Codex must trust the folder.** Codex applies a project file `.codex\config.toml` only in a trusted folder. In a folder that is not trusted, the profile is ignored and the clean session can read the dirty folder. When airlock writes the deny rules (`project_create`, and a dirty `project_open` that finds the trust missing), it also adds the folder to your Codex config. The file is `config.toml` in the folder that `CODEX_HOME` names, or in `~\.codex`. airlock writes nothing when that folder does not exist (Codex is not installed). All other bytes of the file stay as they are. The entry is a table with the lower-case path of the clean folder, a comment line before it, and `trust_level = "trusted"`.
+- **Check and repair.** `airlock doctor` prints a `[WARN ] codex trust` line for each project that has a Codex profile and no trust entry. `airlock doctor --fix` writes the entry and prints `[FIXED] codex trust`.
+- **Not verified:** that Codex then loads the profile in every version of Codex. `codex sandbox` ignores the project file. The check of the sandbox used the same table on the command line.
+
+Example. The entry that airlock adds to the Codex config of the user (the path is a placeholder):
+
+```toml
+# airlock: Codex applies the clean folder's .codex/config.toml only when the folder is trusted.
+[projects.'c:\users\you\airlock-projects\demo\clean']
+trust_level = "trusted"
+```
 
 Example. You add the path `"C:/work/notes" = "deny"` and delete the first line of the file. The next `project_create` leaves the file as it is. If you keep the first line, the next `project_create` writes the file again and the added path is lost.
 

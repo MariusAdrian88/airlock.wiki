@@ -220,7 +220,11 @@ Kinds:
 - `const` is forwarded to `constants` (set `dataflow`). `class` is forwarded to `rtti_classes` (set `cpp`). The first line says `(constants used for kind=const)`. If the target tool is disabled, the result is `error not_supported`.
 - A kind written with different case, plural form or separators (`Functions`) is read as the right kind. A fact line says so.
 
-Ranking: an exact name match comes first, then a prefix match, then any other full-text hit. Named functions come before `FUN_` functions. A string that occurs several times is shown once with `(+N copies)`. Import names that duplicate import rows are dropped. Qt slots, published Delphi methods and generated MFC handler names are found by name even when the function is still `FUN_`. Searching for `main`, `WinMain` or `PASCALMAIN` in a Delphi or FPC program finds the program body.
+Ranking: an exact name match comes first, then a prefix match, then any other full-text hit. Named functions come before `FUN_` functions. A string that occurs several times is shown once with `(+N copies)`. Import names that duplicate import rows are dropped. Qt slots, published Delphi methods and generated MFC handler names are found by name even when the function is still `FUN_`. Searching for `main`, `WinMain` or `PASCALMAIN` in a Delphi or FPC program finds the program body. Library names (from IDR, the signature database or WARP) of functions that are still `FUN_` are found too. The text is matched word by word in the library name. The hit is a `function` line with the library name, the address and the note `(library name)`:
+
+```
+function Unit.Name 0x00401a10 (library name)
+```
 
 Example 1, mixed search:
 

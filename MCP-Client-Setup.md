@@ -124,7 +124,7 @@ For a clean session, add a second entry with another name and the profile `clean
 
 ## Other clients
 
-Any MCP client that can start a local stdio server can use airlock. Register the command from the table above. airlock does not use MCP roots. It does not use MCP elicitation either: the agent asks the user in the chat for a project name or an analysis option, and a person approves specifications with `airlock spec-approve` (see [CLI Reference](CLI-Reference#airlock-spec-approve)).
+Any MCP client that can start a local stdio server can use airlock. Register the command from the table above. airlock does not use MCP roots. It uses MCP elicitation for one purpose only: the approval of specifications when `require_spec_review` is on (`spec_write` with `status=final`, and `spec_export`). It works in both protocol eras (see [Clean Room Workflow](Clean-Room-Workflow#two-protocol-eras)). The agent asks all other questions in the chat, for example a project name or an analysis option. A client without elicitation can use `airlock spec-approve` (see [CLI Reference](CLI-Reference#airlock-spec-approve)).
 
 Example. A client that reads a JSON file with a list of servers (the key names depend on the client; check its manual):
 
@@ -337,7 +337,8 @@ default_permissions = "airlock-clean"
 
 - The sandbox enforces `deny` on every process that Codex starts. A shell read of a denied folder or file fails with `access denied`, and the workspace stays writable. airlock checked this with `codex sandbox` (Codex CLI 0.172.0 on Windows).
 - **The first line.** airlock writes the file when it does not exist, or when it still starts with the first line above. A file that has that line is rewritten at each `project_create`. Remove the line (or write your own file) to keep your changes. A file without that line is never changed.
-- **Not verified.** That Codex loads a project file `clean\.codex\config.toml` in a real session. `codex sandbox` ignores the project file, so the check used the same table on the command line. If Codex does not read the project file, put the same table in your profile file `C:\Users\<user>\.codex\config.toml`.
+- **Codex must trust the folder.** Codex applies a project file `.codex\config.toml` only in a trusted folder. airlock adds the clean folder to your Codex config when it writes the deny rules: a table `[projects.'<lower-case path of the clean folder>']` with `trust_level = "trusted"`. The file is `config.toml` in the folder that `CODEX_HOME` names, or in `~\.codex`. airlock writes nothing when that folder does not exist. All other bytes of the file stay as they are. `airlock doctor` warns (`[WARN ] codex trust`) when the entry is missing, and `airlock doctor --fix` writes it.
+- **Not verified.** That Codex then loads the profile in every version of Codex. `codex sandbox` ignores the project file, so the check used the same table on the command line.
 
 Example. Keep your own profile. You delete the first line of `clean\.codex\config.toml` and add a path. The next `project_create` leaves the file as it is.
 

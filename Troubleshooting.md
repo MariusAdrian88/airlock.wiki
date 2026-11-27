@@ -151,7 +151,7 @@ call:   open_binary(project="target", path="C:\work\broken.dll")
 result: error import_failed: Ghidra could not import C:\work\broken.dll. Unsupported format or no matching language. details in logs\worker.log.
 
 call:   hexdump(path="C:\other\data.bin")
-result: error outside_project: 'C:\other\data.bin' is not inside the program folder or dirty\work (<the allowed folders>).
+result: error outside_project: 'C:\other\data.bin' is outside the allowed folders: <the allowed folders>.
 
 call:   path(from="Boot", to="Idle")                  (no binary is analysed yet)
 result: error not_ready: no analysed binary outside the runtime group.
@@ -576,7 +576,7 @@ Each line starts with `[OK   ]`, `[WARN ]`, `[FAIL ]` or `[FIXED]`. The command 
 
 | Message | Fix |
 |---|---|
-| `python`: the version is not 3.10 to 3.13 (a warning) | Use Python 3.13. `pyproject.toml` requires 3.10 or newer, and the check in `doctor.py` accepts 3.10 to 3.13. |
+| `python`: the version is not 3.12 to 3.13 (a warning) | Use Python 3.13. `pyproject.toml` requires 3.12 or newer, and the check in `doctor.py` accepts 3.12 to 3.13. |
 | `config`: no config file | Run `airlock init --ghidra <folder>`. |
 | `config`: the file is old (`version N < M; ... run airlock config upgrade`) | Run `airlock doctor --fix`, or `airlock config upgrade`. |
 | `config`: the file is not valid JSONC | Fix the file at the line that the message names, or run `airlock init --force`. |
@@ -590,12 +590,13 @@ Each line starts with `[OK   ]`, `[WARN ]`, `[FAIL ]` or `[FIXED]`. The command 
 | `pyghidra`: not installed or a wrong version | Run `airlock doctor --fix`. |
 | `ilspycmd`: not found, not set or older than version 11 | Run `airlock doctor --fix`. The .NET tools need it: `dotnet_decompile` (error `tool_missing` without it) and the reading of WPF (BAML) resources for `dotnet_events` (a fact line `wpf: N BAML resources not read (...)` without it). Native analysis does not need it. |
 | `idr_kb_dir`, `delphi sigdb`, `warp_dir`: no files | Optional. Only Delphi naming needs them. See [Frameworks: Delphi](Frameworks-Delphi). |
+| `codex trust`: a project has a Codex profile and the Codex config of the user does not trust its clean folder (a warning) | Run `airlock doctor --fix`. It writes the trust entry. |
 | `ghidra start`: the worker or Ghidra did not start | Read the code in the message and use its row above. |
 
 Example for each message, in the order of the table:
 
 ```
-[WARN ] python: 3.9.13 (C:\path\to\python.exe); airlock supports Python 3.10–3.13 only, use 3.13
+[WARN ] python: 3.9.13 (C:\path\to\python.exe); airlock supports Python 3.12–3.13 only, use 3.13
 [WARN ] config: no config file; run `airlock init --ghidra <path>`
 [WARN ] config: version 0 < 1; 5 tools/keys missing; run airlock config upgrade
 [FAIL ] config: C:\Users\<user>\AppData\Roaming\airlock\config.jsonc: invalid JSONC at <line and column>. Fix the file, or run airlock init --force.
@@ -612,6 +613,7 @@ Example for each message, in the order of the table:
 [FAIL ] pyghidra: 2.0.0 installed, Ghidra bundles 3.1.0; run `airlock doctor --fix`
 [WARN ] ilspycmd: not set; optional, for .NET; run `airlock doctor --fix`
 [WARN ] idr_kb_dir: D:/re/idr: no kb*.bin / syskb*.bin found
+[WARN ] codex trust: demo: Codex ignores C:\Users\<user>\airlock-projects\demo\clean\.codex\config.toml (folder not trusted), the clean session can read dirty; run `airlock doctor --fix`
 [OK   ] delphi sigdb: none in <folder>; build them from your own install with `airlock delphi-sigs build <Delphi install folder>` or `airlock delphi-sigs fpc-build <FPC install folder>` (they cannot be downloaded)
 [OK   ] warp libraries: none in <folder>; optional, delphi-rtl-*.warp from github.com/psifertex/delphinja (signatures)
 [FAIL ] ghidra start: ghidra_start_failed: <message> (log: <path>\worker.log)
@@ -656,7 +658,7 @@ Run `airlock doctor --start` again after you set `jdk_dir`, and read the log tha
 | A tool call in a clean session ends with `airlock guard: blocked, <tool> reaches denied path <path>. A clean session reads only the published specs.` | The hook of the clean folder blocked the call: the command or the path names the dirty folder, the manifest, the data folder, the original program folder or `config.jsonc`. | Read the specs with `spec_read` in place of the file. If the call is wrong for a clean session, this is the intended result. See [MCP Client Setup](MCP-Client-Setup#the-claude-code-hook-airlock-guard). |
 | Every call in the clean folder ends with `airlock guard: blocked, hook input could not be checked (<error>).` | The hook fails closed: it could not read the input of Claude Code. | Check the `command` path in `clean\.claude\settings.json`. Open the dirty project, or run `project_create` again, so that airlock writes the hook with the current Python. |
 | The hook cannot start (the `command` path does not exist). | airlock was moved or reinstalled after the project was made. | Open the dirty project once, or run `project_create` again. The entry that airlock owns is replaced, not added twice. |
-| The Codex session in `clean\` can read the dirty folder. | Codex may not load a project file `.codex\config.toml`. This is not verified. | Put the same profile table in `C:\Users\<user>\.codex\config.toml`. |
+| The Codex session in `clean\` can read the dirty folder. | Codex applies a project file `.codex\config.toml` only in a trusted folder, and the clean folder is not in the Codex config of the user. `airlock doctor` shows `[WARN ] codex trust`. | Run `airlock doctor --fix`. It adds the clean folder with `trust_level = "trusted"` to `config.toml` in `CODEX_HOME` or `~\.codex`. |
 | The config change has no effect. | The client keeps the old server process. | Restart the client. |
 | `airlock config --set` says `set failed (file restored)`. | The new value made the file invalid. | Read the message, and use a valid value. The file is unchanged. |
 

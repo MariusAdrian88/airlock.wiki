@@ -4,7 +4,7 @@ The rules for contributors are in [CLAUDE.md](https://github.com/MariusAdrian88/
 
 ## Set up a development copy
 
-You need Windows x64, Python 3.13, Ghidra 12.1.4 and JDK 21 or newer. See [Installation](Installation). The package declares Python 3.10 or newer, and CI runs the unit tests on Python 3.10 and 3.13.
+You need Windows x64, Python 3.13, Ghidra 12.1.4 and JDK 21 or newer. See [Installation](Installation). The package declares Python 3.12 or newer, and CI runs the unit tests on Python 3.12 and 3.13.
 
 ```powershell
 git clone https://github.com/MariusAdrian88/airlock
@@ -113,7 +113,7 @@ pytest -q --realdata tests/realdata/test_rd_<target>.py
 - Write one regression test for each real fix.
 - Run the test files of the changed modules while you work.
 - Run the full suite before merges, after changes to the schema or to version keys, after changes to shared core modules, and before releases.
-- CI runs the full unit suite on every push and pull request, on Windows, with Python 3.10 and 3.13.
+- CI runs the full unit suite on every push and pull request, on Windows, with Python 3.12 and 3.13.
 
 ## Rules for the code
 
@@ -343,7 +343,7 @@ An unknown binary gives the one-line error of the lookup, for example `error not
 
 ## Change the index schema
 
-The SQLite index has a schema version. The constant `SCHEMA_VERSION` is in `src/airlock/index/store.py` (now 16). The folder `src/airlock/index/migrations/` has one function for each step. A new index file gets the full `schema.sql` and the current version. An old file gets the functions one after the other, each in one transaction. A file with a newer version than the code stops with `index schema 17 is newer than supported 16`. A missing step stops with `no migration to schema version 17`.
+The SQLite index has a schema version. The constant `SCHEMA_VERSION` is in `src/airlock/index/store.py` (now 17). The folder `src/airlock/index/migrations/` has one function for each step. A new index file gets the full `schema.sql` and the current version. An old file gets the functions one after the other, each in one transaction. A file with a newer version than the code stops with `index schema 17 is newer than supported 16`. A missing step stops with `no migration to schema version 17`.
 
 Steps for a new table or column (the example adds a derived column to the table `edge`):
 
@@ -352,13 +352,13 @@ Steps for a new table or column (the example adds a derived column to the table 
 3. Add the step in `src/airlock/index/migrations/__init__.py`. The step must be safe to run twice:
 
    ```python
-   def _v17(db: sqlite3.Connection) -> None:
+   def _v18(db: sqlite3.Connection) -> None:
        """Edge column ``weight``: derived, rebuilt with the call graph."""
        if not any(r[1] == "weight" for r in db.execute("PRAGMA table_info(edge)")):
            db.execute("ALTER TABLE edge ADD COLUMN weight INTEGER")
 
 
-   MIGRATIONS.setdefault(17, _v17)
+   MIGRATIONS.setdefault(18, _v18)
    ```
 
 4. Keep anything except notes and specifications rebuildable. A derived table is filled again by the code that owns it, for example `server/dotnet_meta.py` for the `.NET` tables.
@@ -409,7 +409,7 @@ gh workflow run release.yml
 gh run list --workflow release.yml
 ```
 
-The release workflow has three jobs. The job `build` builds the files on Linux. The job `test` runs `pytest -q` on Windows with Python 3.13. The job `release` runs only for a tag. It needs both other jobs and publishes the release with generated notes. The CI workflow `ci.yml` runs `pytest -q` on Windows with Python 3.10 and 3.13 for every push and pull request.
+The release workflow has three jobs. The job `build` builds the files on Linux. The job `test` runs `pytest -q` on Windows with Python 3.13. The job `release` runs only for a tag. It needs both other jobs and publishes the release with generated notes. The CI workflow `ci.yml` runs `pytest -q` on Windows with Python 3.12 and 3.13 for every push and pull request.
 
 After the release, check the wheel:
 

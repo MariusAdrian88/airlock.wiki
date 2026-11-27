@@ -406,7 +406,7 @@ airlock spec-approve myproject --yes
 approved 1; published 1 specs to <projects_root>\myproject\clean\specs
 ```
 
-Way 1 is the command above. Way 2 needs a client with elicitation: the tool asks the user in the client. The user accepts the prompt with `approve` checked. Then `spec_write` with `status=final` stores the spec, and `spec_export` publishes the reviewed specs. A decline, a cancel, or a client without elicitation gives the error above. No tool parameter can approve.
+Way 1 is the command above. Way 2 needs a client with elicitation: the tool asks the user in the client. The user accepts the prompt with `approve` checked. Then `spec_write` with `status=final` stores the spec, and `spec_export` publishes the reviewed specs. A decline, a cancel, or a client without elicitation gives the error above. No tool parameter can approve. The prompt works in both protocol eras: with the protocol 2026-07-28 or later the tool returns an "input required" result and the client calls it again with the answer (see [Clean-Room Workflow](Clean-Room-Workflow#two-protocol-eras)).
 
 Example. The user accepts the prompt of `spec_export`. The audit table gets a row with profile `person`, tool `spec_approve`, and the detail `file-format/header v2 via elicitation`.
 

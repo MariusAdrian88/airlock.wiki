@@ -155,6 +155,18 @@ The VCL and RTL routines in a program have no names. airlock gives them names fr
 
 The extended RTTI of the program also names its own functions directly. This is stronger than any database.
 
+The IDR source has three extra steps:
+
+- **The system knowledge base runs first.** A full knowledge base of the most similar year knows the VCL, but its System unit can come from another compiler. airlock also tries the `syskb` file that matches most. Its names come first, and the full knowledge base names the rest. The analysis note shows `<file> first: <n> system routines`.
+- **Rules for tiny routines.** Some central RTL routines are too short for any signature (under 10 compared bytes). airlock names them by their exact code, for 32-bit programs only: `@LStrLen` and `@DynArrayLength` (the same code, so both names are candidates), `@DynArraySetLength` (the 11-byte thunk, when its call target already has the name `DynArraySetLength`), `@LStrToPChar` and `@LStrFromString` (a jump to `@LStrFromPCharLen`). The analysis note shows `rules <n>`.
+- **Long routines that Ghidra split.** The size check of a match is off for a routine with 64 or more compared bytes. Ghidra can split such a routine with a jump into its middle (for example `@LStrCat3`), so the Ghidra function is shorter than the routine.
+
+Example. The hint of a function that a rule named:
+
+```text
+idr: System.@LStrLen | System.@DynArrayLength
+```
+
 The names are hints. airlock does not rename functions in Ghidra. Tools such as `function`, `callgraph`, `xrefs` and `search` show a name for a function that still has a `FUN_` name and has exactly one library name. A call `FUN_x(` shows as `Unit.Proc/*0x...*/(`. If a name has several candidates, the function keeps `FUN_`. A rename by a user or an agent removes the library name.
 
 Without a configured database nothing is computed for that source. Without any of the four sources, the program still gets names from its own RTTI.
@@ -174,6 +186,15 @@ idr: System.@RtlThing
 
 When a function has several candidate names, the hint lists them with `|` or a count `(+N)`. The function keeps its `FUN_` name in the C.
 
+The label of a published method is the same. A published method of a Delphi class, event handlers included, is shown by its name (`TMainForm.Button1Click`) in `callgraph`, `xrefs`, `search` and `function`, in place of `FUN_`. This name wins over a library name. An address that two classes name differently is left out.
+
+A field of a form is labelled in the C. When a variable has the type of a class that has a published field at a byte offset, the access gets a comment with the field name. The offset counts elements of the pointer type (`int *p` and `p[0x128]` is byte 0x4a0). Both forms work, `*(int *)(this + 0x4a0)` and `p[0x128]`:
+
+```c
+/* before */ *(int *)(this + 0x4a0)
+/* after  */ *(int *)(this + 0x4a0)/*OpenDialog1*/
+```
+
 A rename removes the library name:
 
 ```text
@@ -181,6 +202,28 @@ rename target="0x0047b330" new_name="FileExistsWrapper"
 ```
 
 After this call the C shows `FileExistsWrapper(local_10)`.
+
+### Calls of runtime routines in the decompiled C
+
+A worker pass (`delphirtl`) runs for 32-bit Delphi programs after the register prototypes are set. It looks at code shapes, not at names, so it works with the names of any database. It fixes four shapes that the decompiler reads wrong:
+
+| Shape | What the pass does |
+|---|---|
+| The `@DynArraySetLength` thunk (`push esp; add [esp], 4; call; ret`) | The caller pushes the new length and pops it itself. The thunk gets a fourth, stack, parameter, so that the C shows the length of `SetLength`. The thunk is varargs. |
+| A routine that returns its result in the flags and whose calls are followed by a conditional jump (`@LStrCmp`, `@PStrCmp`, `@AStrCmp`, `@WStrCmp`, `@SetEq`) | If only equality is tested, the routine returns a `bool` in ZF. If an ordered test follows (`jl`, `jb`, `setg`), it returns the struct `/airlock/cmpflags` with the fields `cf`, `zf`, `sf`, `of`, and the C reads `r.cf` and `r.zf`. A routine that ends with `CMP` or `TEST` before `RET` needs one call site. Other routines need three. |
+| A nested procedure (a procedure inside a procedure) | The compiler passes the frame pointer of the parent as the last argument. The pass names it `parent_frame` and types it as a pointer to a struct of the stack frame of the parent. The C then reads `ADJ(parent_frame)->local_150`. The nested procedure gets a plate comment. |
+| The parent of a nested procedure | It gets a plate comment: the decompiler does not see the writes of the nested procedure to the locals of the parent, so a local can show a stale value. |
+
+When you rename or retype a local of the parent (`rename` with a variable), airlock rebuilds the frame struct. The names in the C of the nested procedures change too, and the cached C of those functions is invalidated. The pass stores its version in the program, so an older project runs it again.
+
+Example. The C of a nested procedure before and after the pass (placeholder names):
+
+```c
+/* before */ param_4 + -0x14c
+/* after  */ &ADJ(parent_frame)->local_150
+```
+
+The test program `tests/data/rtltest.dpr` of the repository is a small generic Delphi program with `SetLength` of two and three dimensions, ordered string compares and nested procedures. The Ghidra tests use it.
 
 ## Config keys
 
@@ -444,6 +487,22 @@ TMainForm MainForm "Demo" components 3 events 2
 
 Each line shows the component name, its class, its caption in quotes and its event count. The tree has no addresses. Use `delphi_events` for the handlers.
 
+After the event count, a component line also shows selected property values from the DFM (stored in the column `dl_component.props`). The properties of the form itself come on one line below the first line. These values are shown: strings (`Name='text'`, a line break becomes `|`), numbers, booleans, identifiers and enums, sets (`Options=[a,b]`), lists and collections as a count (`Items=[3 items]`), and binary data as its size (`Glyph=<120 bytes>`). These are left out: layout properties (`Left`, `Top`, `Width`, `Height`, `TabOrder` and similar), `Font.*`, the event properties, and the caption property that the line already shows (`Caption`, `Text`, `Title` or `Hint`). A string longer than 1000 characters is cut with `…`, but a property whose name ends in `Filter` is never cut. The values of one component use at most 6000 characters. The tool cuts a long line by the token budget.
+
+Example. A form with a dialog component (placeholder values):
+
+```text
+delphi_forms form="TMainForm"
+```
+
+```text
+TMainForm MainForm "Demo" components 3 events 2
+  Position=poScreenCenter
+  Panel1: TPanel
+    Button1: TButton "Run" events 1 Default=True
+  OpenDialog1: TOpenDialog Filter='Text files|*.txt|All files|*.*' FilterIndex=1 Options=[ofHideReadOnly,ofFileMustExist]
+```
+
 Errors and replies:
 
 | Call | Reply |
@@ -485,6 +544,8 @@ delphi_events form="TMainForm" component="Button1"
 TMainForm events 1 of 7 (component 'Button1')
   Button1.OnClick -> TMainForm.Button1Click 0x0045a120 TMainForm.Button1Click
 ```
+
+When the component has property values, a line with the component, its class and its values comes before the events (`  Button1: TButton Default=True`). It uses the same format as `delphi_forms`.
 
 A handler that is not in the published methods shows `(not in the published methods)`. When no form is given and the component name has no exact match, a fact line says `no exact name; prefix match, N events`.
 

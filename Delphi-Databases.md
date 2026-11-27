@@ -245,6 +245,12 @@ Use this database when you have no Delphi install for the compiler of the target
 
 **Inputs.** The files `kb<year>.bin` and `syskb<year>.bin`. For a year with both files, airlock uses the `kb` file, because it also has the system units.
 
+**How the files are used.**
+
+- **The system file goes first.** The full `kb` file of the most similar year can have a System unit of another compiler. airlock also tries the `syskb` file that matches most. Its names come first. The full file names the rest. The analysis note shows `<file> first: <n> system routines`.
+- **Rules for tiny routines.** A few central routines are too short to match a signature. For 32-bit programs airlock names them by exact code: `@LStrLen` and `@DynArrayLength` (the same code, two candidates), the `@DynArraySetLength` thunk (when its call target is named `DynArraySetLength`), `@LStrToPChar` and `@LStrFromString`. The analysis note shows `rules <n>`.
+- **Split routines.** The size check is off for a routine with 64 or more compared bytes, because Ghidra can split such a routine (for example `@LStrCat3`) and the first part is shorter than the routine.
+
 **Install steps.**
 
 1. Get the files from the IDR repositories:

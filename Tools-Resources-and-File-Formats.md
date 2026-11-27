@@ -629,7 +629,7 @@ hexdump(path="C:\\data\\other.bin")
 ```
 
 ```
-error outside_project: 'C:\data\other.bin' is not inside the program folder or dirty\work (<program folder>, <project folder>\dirty\work).
+error outside_project: 'C:\data\other.bin' is outside the allowed folders: <program folder>, <project folder>\dirty\work.
 ```
 
 ```
@@ -743,18 +743,20 @@ error bad_cursor: cursor 'c_dead' is unknown or expired.
 
 ### hexdump
 
-Hexdump bytes of a file or of an OLE stream, 16 bytes per line with ASCII.
+Hexdump bytes of a file, of an OLE stream or of a program address, 16 bytes per line with ASCII.
 
 Set: fileformat. Flags: none.
 
 | Name | Type | Default | Meaning |
 |---|---|---|---|
 | `path` | string | `""` | The file. |
-| `offset` | int | `0` | The first byte to show. |
+| `offset` | int | `0` | The first byte to show. With `address`, the number of bytes added to the address. |
 | `length` | int | `256` | The number of bytes. The value is limited to 1 to 16384. |
 | `stream` | string | `""` | The name of an OLE stream. If set, the tool dumps this stream of the OLE file in `path`. |
 | `cursor` | string | `""` | Cursor of a cut result. |
 | `budget` | int | `0` | Token budget for this response. |
+| `address` | string | `""` | A virtual address of an analysed PE image (`0x403000`), or a function or label name. If set, the tool reads the bytes at this address and ignores `path`. |
+| `binary` | string | `""` | The binary for `address`. Empty means the binary that the address selects, as in other tools. |
 
 Output: a header line with the file name, the total size and the shown range. Then one line per 16 bytes: the offset, the hex bytes, and the ASCII text between `|` characters (a dot for a byte that is not printable). If more bytes remain, the last line is `… more bytes. offset=0x<next>`; use that value as `offset` in the next call.
 
@@ -832,6 +834,33 @@ big.bin 20000 bytes, showing 0x0-0x4000
 ...
 … 1022 more lines. cursor=c_1c73
 ```
+
+Example 7: bytes at a program address. This is the way to read a data table, a record or a global that lies in the code section (a read tool names it when it refuses to make a function of it). The output has a header line with the binary, the address range, the section and its kind (`code` or `data`) and the number of initialised bytes. The address column has the width of a pointer of the program. The section can be longer than its file data: the rest reads as zeros. A range that starts there has the note `; this range is the zero-filled tail of the section` on the header line. If the section goes on after the range, the last line is `… more bytes. address=0x<next>`.
+
+```
+hexdump(address="0x403000", length=32)
+```
+
+```
+app.exe 0x00403000-0x00403020, section at 0x00403000 data, 20 initialised bytes
+0x00403000  48 65 6c 6c 6f 00 00 00 00 11 40 00 07 00 00 00  |Hello.....@.....|
+0x00403010  ff ff ff ff 00 00 00 00 00 00 00 00 00 00 00 00  |................|
+… more bytes. address=0x00403020
+```
+
+A function or label name gives the bytes from its entry. An explicit address inside a function stays that address. The limit of 16384 bytes per call applies, and the tail line then ends with `(max 16384 per call)`.
+
+Errors of the address mode:
+
+```
+hexdump(address="0x500000")
+```
+
+```
+error not_found: 0x00500000 is outside the sections of app.exe.
+```
+
+A binary that is not a PE image gives `error bad_args: <name> is not a PE image; address mode reads PE images only.` A name that is no address, function or label gives `error bad_target: '<text>' is not an address, function or label.`
 
 Errors: `bad_args` (the offset is past the end of the data, or the path is empty), `not_ole` and `too_big` (with `stream`), `not_found`, `outside_project`, `bad_cursor`. See [Troubleshooting](Troubleshooting).
 
@@ -1242,6 +1271,19 @@ record_guess(path="tiny.dat")
 ```
 record_guess region 0x0-0x3 (3 bytes)
 too small to guess a layout.
+```
+
+Example 13: a generic tagged-chunk file. Each record has a tag (1 to 4 bytes) and a size field (16 or 32 bits, little or big endian). The size is that of the payload or of the whole record. The walker tries these layouts, with an optional header, padding to 2 bytes, a trailer and nested chunks. It does not run on an OLE stream. It scans the first 256 KiB only. The guess has three lines: the count of records and where the chain ends, the layout, and the tags with their counts. A size field that lies gets one more line: the walker found the next tag at another distance than the size field says. Here the size field of one `LIST` record claims 17 bytes too many. The line has the offset of the size field. The text `(<n> records)` is added when several records of one tag lie. The lines are an excerpt of the guess:
+
+```
+record_guess(path="chunks.bin")
+```
+
+```
+tagged chunks: 6 records from 0x0, chain ends exactly at 0x12b
+  layout: tag 4B then size u32le, size is that of the payload
+  tags: 'BODY'x3, 'HEAD', 'LIST', 'TAIL'
+  chunk 'LIST' size field 0x82: next tag found at +48, size says +65
 ```
 
 Notes:

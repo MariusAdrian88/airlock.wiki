@@ -50,7 +50,7 @@ Describe the interface, not the code. Good content:
 |---|---|
 | `spec_has_code` | A fenced block (three backticks or tildes). Statements in C, C++, C#, Pascal, IL or Python (assignments, calls, `return`, blocks, declarations, lambdas, attributes, preprocessor lines). One-line `if (...) stmt;` forms. These are also rejected inside backticks, in table cells and before a trailing comment. |
 | `spec_has_ghidra_names` | Ghidra and decompiler names such as `FUN_`, `DAT_`, `undefined4`, `param_1`, `local_`, `iVar2`, `puVar3`, `uStack_`, `thunk_FUN_`, `switchD_`, `field_0x..`. |
-| `spec_has_bytes` | A run of 16 or more hex bytes, 4 or more adjacent 8-digit hex words, 12 or more decimal byte values in a row, or a base64 run of 24 or more characters. |
+| `spec_has_bytes` | A run of 16 or more hex bytes (when the project keeps a copy of its program: only a run that occurs in the program, or one longer than 256 bytes), 4 or more adjacent 8-digit hex words, 12 or more decimal byte values in a row, or a base64 run of 24 or more characters. |
 | `spec_has_address` | A hex literal of pointer size, a hex literal inside the image range of a binary of the project, or a decimal number of 6 to 10 digits inside that range that words such as "at" or "address" mark as an address (the number must not be followed at once by `.` or `,`). |
 
 The image range of a binary is from its image base to the highest known function or string address plus 1 MB. A small hex value outside the range stays allowed, so magic values (`4D 5A`, `0x504B0304`), offsets and sizes are possible.
@@ -124,6 +124,14 @@ body="Intro.\n50 4B 03 04 14 00 06 00 08 00 00 00 01 02 03 04\n"
 ```
 error spec_has_bytes: line 2 carries a run of 16 or more hex bytes ('50 4B 03 04 14 00 06 00 08 00 00 00 01 02 03 04'). allowed: the byte layout as fields, not dumped bytes.
 ```
+
+The filter compares byte runs with the stored copies of the analysed programs. A run of bytes is refused only when it occurs in a stored program file (or when any 16-byte part of it occurs there), or when it is longer than 256 bytes. A run of one repeated byte (for example zeros) does not count as program content. A synthetic test vector that is not in the program passes. A base64 run is always refused. When a project has no stored copy of its program (or one copy is missing), the filter refuses every byte run of 16 or more bytes, as the examples here show. With the copies, the line of a refusal reads:
+
+```
+error spec_has_bytes: line 2 carries a run of bytes that occurs in the program image ('<the line>'). allowed: the byte layout as fields, or test-vector bytes that are not in the program.
+```
+
+A run longer than 256 bytes gives `carries a run of <n> bytes (the limit is 256)`.
 
 ```
 body="Intro.\nSecret: QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo0MTIzNDU2\n"
@@ -803,6 +811,8 @@ If the MCP client supports elicitation, `spec_write` with `status="final"` and `
 | The client has no elicitation, or the request fails | `error needs_approval` |
 
 The answer comes from the user of the client. No parameter of a tool can approve, so an agent cannot approve its own specs.
+
+A client that speaks the protocol 2026-07-28 or later gets the prompt as an "input required" result, and the client calls the tool again with the answer. The tool stores nothing before the answer. The answer counts only for the same question and the same full spec text, so a forged or changed answer asks again. See [Clean-Room Workflow](Clean-Room-Workflow#two-protocol-eras).
 
 Example. `spec_write` with `status="final"` when the user accepts:
 

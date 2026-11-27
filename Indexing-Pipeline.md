@@ -408,6 +408,18 @@ SELECT name, vtable_addr, bases FROM rtti_class ORDER BY name LIMIT 2;
 
 Some analyzers change names in the index. A function that an analyzer names has `name_state = recovered`.
 
+### The Delphi RTL pass (worker)
+
+The worker runs one more pass for 32-bit Delphi programs (`worker/ghidra_ops/delphirtl.py`). It runs in the same transaction as the Pascal string and register-prototype passes, after the register prototypes (`pascalconv`) are set. It works by code shape and needs no name:
+
+| Step | Result in Ghidra |
+|---|---|
+| `DynArraySetLength` thunk | A stack parameter for the pushed length, and the varargs flag |
+| Routines that return a compare in the flags | A `bool` in ZF (equality), or a `/airlock/cmpflags` struct with `cf`, `zf`, `sf`, `of` (ordered compares) |
+| Nested procedures | The last parameter is named `parent_frame` and typed as a pointer to a struct of the frame of the parent. The nested procedure and its parent get a plate comment |
+
+The pass is idempotent: a function that the pass changed has a user-defined signature, and a nested procedure has a parameter named `parent_frame`. It stores its version in the program options (`delphi_strings`). A project with an older version runs the pass again. See [Frameworks Delphi](Frameworks-Delphi#calls-of-runtime-routines-in-the-decompiled-c). The naming of RTL routines by the IDR files is in [Delphi Databases](Delphi-Databases#idr-knowledge-bases).
+
 ### The fix-up pass for missing functions (`functions d/n`)
 
 The step `functions d/n` creates functions where Ghidra made none. A direct call that goes to an address in no function is also a candidate. The step works in rounds:

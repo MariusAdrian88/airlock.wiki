@@ -64,7 +64,7 @@ xrefs: List references to (or from) a function or address, one line each with th
 
 ## Token budgets
 
-airlock estimates the size of every response in tokens and cuts the response at a budget. The estimate is conservative: characters divided by 3.5 for code, and by 4 for prose.
+airlock estimates the size of every response in tokens and cuts the response at a budget. The estimate is conservative: characters divided by 2.4 for code, and by 2.8 for prose. The values come from measurements of decompiled C, disassembly and listings. These texts use many short tokens (names with hex digits), so a response holds fewer characters than the old estimate (3.5 and 4) allowed.
 
 | Setting | Default | Applies to |
 |---|---|---|
@@ -425,6 +425,15 @@ Most tools take a `target`. One resolver (`server/targets.py` and `server/select
 | Interior address | `0x00401234` | An address inside a function resolves to that function. The answer says `resolved from interior address` |
 
 A raw address that starts no function works with `xrefs` (raw references) and not with `callgraph`, `function_map` or `feature_define`. `function` on such an address creates the function when the session may write (dirty role and `allow_writes`). Otherwise it shows the disassembly from the address to the first `RET` or unconditional `JMP` (at most 200 instructions) after the line `// no function at 0x..`.
+
+A read does not make a function of data. `function` (and other tools that create a function on demand) refuses an address that is data and not code. The address is data when no call or jump goes to it and one of these is true: code reads or writes it as memory, its bytes are a table of addresses inside the image (a jump table, a pointer array), or its bytes are zeros. Delphi keeps typed constants, jump tables and records in the code section, so this case is common there. The same rule applies in the worker when it creates missing functions: undefined bytes that code reads or writes count as data. The answer is one line. It names the kind of data, up to three referrers, and the `hexdump` call that shows the bytes:
+
+```
+function(target="0x00402500")
+error not_found: no function at 0x00402500; it is data (a table of 6 addresses), referenced from Helper 0x00401782; bytes: hexdump address=0x00402500
+```
+
+For bytes that code accesses the text is `it is data (accessed by code: read/write)`. Zero bytes give `it is data (zero-filled bytes)`. A very long table shows a plus sign, for example `a table of 64+ addresses`.
 
 Examples of the address forms. The answers are real output of a test project (host.exe has the functions `Main` at 0x00401000 and `Reader` at 0x00401100):
 

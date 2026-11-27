@@ -98,7 +98,7 @@ D:\samples\demo | 3 PE, 2 data | root: app.exe (largest executable)
 
 ### Which versions of Ghidra, Java and Python do I need?
 
-Ghidra 12.1.4, a JDK 21 or newer, and Python 3.13. Ghidra bundles the PyGhidra and JPype wheels only up to Python 3.13. The package accepts Python 3.10 and newer. `airlock doctor --fix` installs PyGhidra from the wheels that Ghidra bundles. See [Installation](Installation).
+Ghidra 12.1.4, a JDK 21 or newer, and Python 3.13. Ghidra bundles the PyGhidra and JPype wheels only up to Python 3.13. The package accepts Python 3.12 and newer. `airlock doctor --fix` installs PyGhidra from the wheels that Ghidra bundles. See [Installation](Installation).
 
 The command `airlock doctor` checks the versions. Each line starts with a status (`OK`, `WARN`, `FAIL` or `FIXED`). Example lines (placeholder paths):
 

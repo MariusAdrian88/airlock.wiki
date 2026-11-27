@@ -7,7 +7,7 @@ For the short path, use the [Quickstart](Quickstart). To register the server wit
 | Item | Requirement |
 |---|---|
 | Operating system | Windows x64. Linux and macOS can work, but they are not the primary target. |
-| Python | 3.13 is recommended. `pyproject.toml` requires 3.10 or newer. `airlock doctor` accepts 3.10 to 3.13 and gives a warning for any other version. Ghidra bundles JPype wheels only up to Python 3.13. |
+| Python | 3.13 is recommended. `pyproject.toml` requires 3.12 or newer. `airlock doctor` accepts 3.12 to 3.13 and gives a warning for any other version. Ghidra bundles JPype wheels only up to Python 3.13. |
 | Ghidra | [Ghidra 12.1.4](https://github.com/NationalSecurityAgency/ghidra/releases). Use a full release. |
 | JDK | JDK 21 or newer, for example Eclipse Temurin 21. Ghidra 12.1.4 requires Java 21 or newer. |
 | MCP client | For example Claude Code or OpenCode. |
@@ -24,13 +24,13 @@ py -3.13 --version
 Python 3.13.x
 ```
 
-If the version is outside 3.10 to 3.13, `airlock doctor` prints a line like this one:
+If the version is outside 3.12 to 3.13, `airlock doctor` prints a line like this one:
 
 ```
-[WARN ] python: 3.9.x (C:\path\to\python.exe); airlock supports Python 3.10–3.13 only, use 3.13
+[WARN ] python: 3.9.x (C:\path\to\python.exe); airlock supports Python 3.12–3.13 only, use 3.13
 ```
 
-The check accepts Python 3.10 to 3.13.
+The check accepts Python 3.12 to 3.13.
 
 ### PyGhidra
 

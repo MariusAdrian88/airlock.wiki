@@ -773,7 +773,7 @@ Set: admin. Flags: always_on. Works in an unbound session only. In a bound sessi
 | `add` | string | empty | Comma list of files (relative path or unique file name) to add to the option. |
 | `remove` | string | empty | Comma list of files to remove from the selection. |
 
-The tool does not ask the user by MCP elicitation. It needs the project name in the call. A name is turned into a slug. A project folder `<projects_root>\<slug>\` gets the folders `dirty\` and `clean\`, a manifest, and deny rules for the clean folder. All selected PE files are queued. The analysis runs in the background.
+The tool does not ask the user by MCP elicitation (only `spec_write` with `status=final` and `spec_export` do, see [Tools-Specifications](Tools-Specifications#approval-in-the-client-elicitation)). It needs the project name in the call. A name is turned into a slug. A project folder `<projects_root>\<slug>\` gets the folders `dirty\` and `clean\`, a manifest, and deny rules for the clean folder. All selected PE files are queued. The analysis runs in the background.
 
 Example 1, look at the options first (no `option`):
 
@@ -800,6 +800,7 @@ project demo created at <projects_root>\demo
 option B: 3 files (3 executables), 1.5 MB code
 root app.exe: analysing; 2 other executables (2 queued)
 deny rules for the clean folder written in <projects_root>\demo\clean
+session bound dirty by project_create; the role is locked for this session
 session dirty for demo: write notes and scratch files only under <projects_root>\demo\dirty
 binaries: 0 ready, 3 queued
 ```

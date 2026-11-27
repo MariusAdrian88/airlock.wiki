@@ -168,6 +168,7 @@ The index is one SQLite file for each project. airlock opens it with these setti
 | Foreign keys | on |
 | Synchronous | NORMAL |
 | Busy timeout | 30 seconds |
+| Background writes | The background jobs `rebuild_fts`, `link_edges` and the decompile pass write in short transactions. Between two transactions they wait while an interactive write (for example `spec_write`) runs, so that this write does not wait for the whole job |
 | Access | One connection for each thread. A store object is not shared between threads |
 
 Example. The settings as `PRAGMA` queries show them in `sqlite3` (the busy timeout is in milliseconds):
@@ -208,7 +209,7 @@ SELECT space, entry, name FROM function WHERE name IN ('main', 'CreateFileW');
 | PE resources | `res_dialog`, `res_control`, `res_menu_item`, `res_string` | Dialogs, controls, menus and string tables |
 | C++ and MFC | `rtti_class`, `vtable_slot`, `msgmap_entry`, `mfc_class`, `mfc_map_entry` | MSVC RTTI, vtables, MFC message maps and dispatch maps |
 | .NET | `dn_type`, `dn_method`, `dn_pinvoke`, `dn_rel`, `dn_override`, `dn_field`, `dn_layout`, `dn_prop`, `dn_event`, `dn_native` | Metadata from `dnfile` |
-| Delphi / FPC | `dl_class`, `dl_method`, `dl_field`, `dl_form`, `dl_component`, `dl_event` | VMTs, published methods, DFM forms and events |
+| Delphi / FPC | `dl_class`, `dl_method`, `dl_field`, `dl_form`, `dl_component`, `dl_event` | VMTs, published methods, DFM forms (with the property values of each component) and events |
 | Qt | `qt_class`, `qt_method`, `qt_prop`, `qt_enum`, `qt_connect` | Qt metaobjects and string connections |
 | Metadata | `meta` | Key-value pairs: `schema_version`, and per-binary state (see below) |
 
@@ -386,7 +387,7 @@ SELECT key, value FROM meta ORDER BY key;
 | link_version | 2 |
 | program:1 | app_exe |
 | resources_version:1 | 2 |
-| schema_version | 16 |
+| schema_version | 17 |
 | status:1 | ready |
 
 ## What can be rebuilt and what cannot
@@ -440,7 +441,7 @@ A binary whose `profile` differs from the profile in `decomp.analysis_profile` h
 
 ## Schema migrations
 
-The schema version is the number `SCHEMA_VERSION` in `index/store.py`. The current value is 16. It is stored in `meta` under `schema_version`.
+The schema version is the number `SCHEMA_VERSION` in `index/store.py`. The current value is 17. It is stored in `meta` under `schema_version`.
 
 At open, `Store` does this:
 
@@ -468,13 +469,14 @@ The migrations are in `index/migrations/__init__.py`. Each is idempotent (`CREAT
 | 14 | MFC classes without RTTI, dispatch maps |
 | 15 | `edge.site` (IL offset of a .NET call site) |
 | 16 | .NET type-system tables |
+| 17 | `dl_component.props` (selected DFM property values) |
 
 Examples of the four outcomes at open. The first line is the state of `meta`, the second line is the result:
 
 ```
-no meta table                     -> runs schema.sql, writes schema_version 16
-schema_version 11, code supports 16 -> runs MIGRATIONS[12] .. MIGRATIONS[16], each in one transaction
-schema_version 17, code supports 16 -> RuntimeError: index schema 17 is newer than supported 16
+no meta table                     -> runs schema.sql, writes schema_version 17
+schema_version 11, code supports 17 -> runs MIGRATIONS[12] .. MIGRATIONS[17], each in one transaction
+schema_version 18, code supports 17 -> RuntimeError: index schema 18 is newer than supported 17
 a gap in MIGRATIONS               -> RuntimeError: no migration to schema version 13
 ```
 

@@ -380,7 +380,7 @@ airlock doctor [-h] [--profile PROFILE] [--fix] [--start]
 | Flag | Meaning |
 |---|---|
 | `--profile PROFILE` | Check for this profile. A `clean` profile skips the Ghidra, JDK and PyGhidra checks. |
-| `--fix` | Install PyGhidra from the wheels bundled with Ghidra (offline). Install `ilspycmd` and write its path to `config.jsonc` when `ilspycmd` is not set. Replace an `ilspycmd` that is missing or older than version 11. Upgrade an old config file (with a backup). `--fix` needs a config file first. |
+| `--fix` | Install PyGhidra from the wheels bundled with Ghidra (offline). Install `ilspycmd` and write its path to `config.jsonc` when `ilspycmd` is not set. Replace an `ilspycmd` that is missing or older than version 11. Upgrade an old config file (with a backup). Add the clean folder of a project to the Codex config when it is missing there (see [MCP Client Setup](MCP-Client-Setup#the-codex-profile)). `--fix` needs a config file first. |
 | `--start` | Also start the worker and Ghidra. It runs only if no check shows `[FAIL ]`. |
 
 Example:
@@ -396,6 +396,13 @@ airlock --config D:\settings\airlock.jsonc doctor
 [FIXED] ilspycmd: installed ilspycmd <version> at C:\Users\<user>\AppData\Local\airlock\tools\ilspycmd.exe
 [OK   ] worker: pid <n>, Python 3.13.x, in kill-on-close job
 [OK   ] ghidra start: Ghidra <version>, Java <n> (<java home>), <n>s
+```
+
+Example. A project has a Codex profile in its clean folder, and your Codex config does not trust the folder. `doctor` warns, and `doctor --fix` writes the entry (paths are placeholders):
+
+```
+[WARN ] codex trust: demo: Codex ignores C:\Users\<user>\airlock-projects\demo\clean\.codex\config.toml (folder not trusted), the clean session can read dirty; run `airlock doctor --fix`
+[FIXED] codex trust: demo: trusted C:\Users\<user>\airlock-projects\demo\clean in C:\Users\<user>\.codex\config.toml
 ```
 
 Example. `--fix` with no config file does nothing and says so:
