@@ -142,6 +142,8 @@ The decompiler shows a call of a dynamic method as `/*dynamic <index> -> Class.M
 
 ### Names for the runtime library
 
+[Delphi Databases](Delphi-Databases) shows how to build each source, step by step. [Optional Programs](Optional-Programs) shows how to get the IDR and delphinja files.
+
 The VCL and RTL routines in a program have no names. airlock gives them names from four sources, in the order of the table. A function that has no name of its own gets the name of the first source that matches. A name that you or an agent set always wins.
 
 | Order | Source | What it is | Config key |
@@ -670,6 +672,8 @@ Differences:
 
 ## Related pages
 
+- [Delphi-Databases](Delphi-Databases) for the build steps of the databases.
+- [Optional-Programs](Optional-Programs) for IDR, delphinja and capstone.
 - [Configuration](Configuration) for the config keys.
 - [CLI-Reference](CLI-Reference) for `airlock doctor` and `airlock config`.
 - [Frameworks-CPP-MFC](Frameworks-CPP-MFC) for `vtable`.

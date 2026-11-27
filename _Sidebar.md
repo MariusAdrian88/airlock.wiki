@@ -2,6 +2,7 @@
 
 **Getting started**
 - [Installation](Installation)
+- [Optional programs](Optional-Programs)
 - [Quickstart](Quickstart)
 - [MCP client setup](MCP-Client-Setup)
 - [Configuration](Configuration)
@@ -29,6 +30,7 @@
 - [C++ and MFC](Frameworks-CPP-MFC)
 - [Qt](Frameworks-Qt)
 - [Delphi](Frameworks-Delphi)
+- [Delphi databases](Delphi-Databases)
 - [.NET](Frameworks-DotNet)
 
 **Project**

@@ -419,8 +419,24 @@ The GitHub workflow `.github/workflows/release.yml` builds the wheel and the sou
 
 The workflow checks that the tag and `__version__` agree. It runs the tests on Windows, builds the wheel and starts `airlock --version` from that wheel. Then it makes a GitHub release with the two files. To build the files without a release, start the workflow by hand (Actions, release, Run workflow). The workflow then attaches the files to the run as an artifact.
 
+## Optional programs
+
+airlock works with Ghidra, a JDK and Python only. These programs and data sets add features. [Optional Programs](Optional-Programs) has the install steps, the config key and the check for each one.
+
+| Program or data set | Needed for |
+|---|---|
+| ilspycmd | `dotnet_decompile` and the WPF part of `dotnet_events` |
+| .NET reference assemblies | Enum member names in IL listings |
+| capstone | Building the Delphi and Free Pascal databases, WARP matching |
+| Delphi signature databases | Names for the Delphi RTL and VCL routines (see [Delphi Databases](Delphi-Databases)) |
+| RTTI consensus database | Delphi names without a local Delphi install |
+| Free Pascal signature databases | Names for the Free Pascal RTL and LCL routines |
+| IDR knowledge bases | Names for the routines of older Delphi compilers |
+| WARP libraries | Names from the delphinja files and your own libraries |
+
 ## Next steps
 
+- [Optional Programs](Optional-Programs): install the optional programs.
 - [MCP Client Setup](MCP-Client-Setup): register the server.
 - [Quickstart](Quickstart): make your first project.
 - [Troubleshooting](Troubleshooting): fix a failing check.

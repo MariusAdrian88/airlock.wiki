@@ -91,6 +91,7 @@ airlock worker  (Python + PyGhidra + JVM)
 | Page | Description |
 |---|---|
 | [Installation](Installation) | Requirements, the four install ways, `airlock init`, `airlock doctor`, data folders. |
+| [Optional Programs](Optional-Programs) | How to install ilspycmd, the Delphi databases, IDR files, WARP libraries and other optional programs. |
 | [Quickstart](Quickstart) | First project end to end, five typical tasks, a first clean-room pass. |
 | [MCP Client Setup](MCP-Client-Setup) | Register `airlock serve` with Claude Code and OpenCode; the `--profile` option. |
 | [Configuration](Configuration) | Every key of `config.jsonc`, with type, default and meaning. |
@@ -127,6 +128,7 @@ airlock worker  (Python + PyGhidra + JVM)
 | [Frameworks: C++ and MFC](Frameworks-CPP-MFC) | MSVC RTTI, vtables and MFC message maps. |
 | [Frameworks: Qt](Frameworks-Qt) | Qt meta-objects, signals, slots and connect calls. |
 | [Frameworks: Delphi](Frameworks-Delphi) | Delphi classes, forms, events and the signature databases. |
+| [Delphi Databases](Delphi-Databases) | How to build the signature databases, the RTTI database, WARP libraries and IDR files that name Delphi and Free Pascal routines. |
 | [Frameworks: .NET](Frameworks-DotNet) | .NET metadata and C# decompilation. |
 
 ### Project

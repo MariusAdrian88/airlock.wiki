@@ -15,7 +15,7 @@ The default value of `disabled_sets` in `%APPDATA%\airlock\config.jsonc` is `["d
 2. Run `airlock config validate` to check the file.
 3. Restart the MCP client, so that it starts a new `airlock serve` process.
 
-The `dotnet_decompile` tool also needs `ilspycmd`. Set the key `ilspycmd` to the path of `ilspycmd.exe` (version 11.2 or newer, a single file that needs no .NET runtime). `airlock doctor --fix` downloads it and sets the key. The metadata tools `dotnet_types` and `dotnet_events` work without it, except that the WPF part of `dotnet_events` reads BAML through `ilspycmd` 11. See [Configuration](Configuration) and [Installation](Installation).
+The `dotnet_decompile` tool also needs `ilspycmd`. Set the key `ilspycmd` to the path of `ilspycmd.exe` (version 11.2 or newer, a single file that needs no .NET runtime). `airlock doctor --fix` downloads it and sets the key. [Optional Programs](Optional-Programs#ilspycmd-c-decompiler) shows the manual install. The metadata tools `dotnet_types` and `dotnet_events` work without it, except that the WPF part of `dotnet_events` reads BAML through `ilspycmd` 11. See [Configuration](Configuration) and [Installation](Installation).
 
 ## What airlock detects
 
@@ -668,4 +668,5 @@ The decompiled C of the native function follows this line.
 
 - [Tools-Overview](Tools-Overview) lists all tools.
 - [Configuration](Configuration) describes the key `ilspycmd`.
+- [Optional Programs](Optional-Programs) shows how to install `ilspycmd` and which .NET assemblies airlock reads for enum names.
 - [Troubleshooting](Troubleshooting) lists the error codes.
