@@ -521,7 +521,7 @@ Worked example with the defaults (60 and 600):
 If that attempt times out or ends with a limit message, one more attempt runs with raised instruction and payload limits (1,000,000 instructions, 200 MB) and twice the time (still capped). If the second attempt also times out, the tools that need C text return:
 
 ```
-error decompile_timeout: CAppDoc::Load: Decompiler timed out. The limit is defaults.decompile_timeout_max_s=600 in config.jsonc.
+error decompile_timeout: CAppDoc::Load: Decompiler timed out. The limit is decompile_timeout_max_s=600 in config.jsonc.
 ```
 
 A function that still fails is not an error for `function view=c|both`. The answer is one note line (`// decompile failed: ...`) and one line for each basic block, built from the disassembly:

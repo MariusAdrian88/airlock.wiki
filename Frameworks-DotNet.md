@@ -106,6 +106,24 @@ IL_000b br.s IL_000d
 IL_000d ret
 ```
 
+The IL listing names the enum member when an integer constant meets an enum-typed value in straight-line code: a call or `newobj` parameter, a compare, `and`, `or` or `xor` operand, a store target, or a return value. The model resets at branch targets, jumps, returns and throws, so it never guesses across a branch. The member names come from the Constant rows of the assembly, or from the local .NET Framework reference assemblies for a framework enum. A value that is not exactly one member gets no note. Real output from an open-source WinForms program:
+
+```text
+IL_0000 ldarg.0
+IL_0001 ldc.i4.2 // FileMode.Create
+IL_0002 ldc.i4.2 // FileAccess.Write
+IL_0003 ldc.i4.0 // FileShare.None
+IL_0004 newobj System.IO.FileStream::.ctor(string, FileMode, FileAccess, FileShare)
+```
+
+A compare:
+
+```text
+IL_0010 call KeePassLib.Native.NativeLib::GetPlatformID()
+IL_0015 ldc.i4.6 // PlatformID.MacOSX
+IL_0016 bne.un.s IL_001e
+```
+
 ```text
 function target="app.dll!Demo.App::Run" view=c
 ```
@@ -269,7 +287,27 @@ struct D.P explicit size=16
   +0x08 ushort Y 0x04000002
 ```
 
-An explicit layout shows the offset of each field. Flags such as `public` can follow the field name. A struct that has `size=` or `pack=` shows them in the first line. A sequential layout shows no offsets. An enum shows its values and leaves out `value__`:
+An explicit layout shows the offset of each field. Flags such as `public` can follow the field name. A struct that has `size=` or `pack=` shows them in the first line.
+
+A sequential layout also shows offsets and a size when airlock can compute them. airlock uses the .NET rules: each field aligns to min(natural size, pack), the default pack is 8, and the size rounds up to the widest alignment (or the ClassLayout size, if larger). It knows primitives, enums, `IntPtr`, pointers, value types of the same assembly, and `Guid`, `DateTime`, `TimeSpan` and `Decimal`. Real output from an open-source WinForms program:
+
+```text
+struct KeePass.Native.NativeMethods+RECT sequential size=16
+  +0x00 int Left public 0x040018c3
+  +0x04 int Top public 0x040018c4
+  +0x08 int Right public 0x040018c5
+  +0x0c int Bottom public 0x040018c6
+```
+
+airlock shows no offsets for a sequential type in these cases:
+
+- A field has a reference type. The runtime then uses auto layout.
+- The type is generic, or its base type is not `Object`.
+- A nested struct is unknown.
+- A field is a pointer and the pointer size is unknown (a PE32 AnyCPU assembly). PE32+ gives 8 and PE32 with 32BITREQUIRED gives 4.
+- A field has 8 bytes, the pack is the default, and the target is not 64-bit.
+
+An enum shows its values and leaves out `value__`:
 
 ```text
 dotnet_types kind=field query="Color"
@@ -617,7 +655,8 @@ The decompiled C of the native function follows this line.
 
 ## Limits
 
-- Sequential layouts do not print field offsets. Only explicit layouts do.
+- Sequential layouts print offsets only where the rules give one answer (see `dotnet_types kind=field`). Most 32-bit and AnyCPU types show none.
+- Enum notes in the IL listing name single members only. Flag combinations (`A | B`) and constants across a branch join get no note.
 - Enum names do not replace integer arguments inside the IL listing.
 - Call-site addresses are tokens, not addresses in a file.
 - `calli` has no static target and no edge. `function view=asm` prints its signature.

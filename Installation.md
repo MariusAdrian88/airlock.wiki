@@ -27,10 +27,10 @@ Python 3.13.x
 If the version is outside 3.10 to 3.13, `airlock doctor` prints a line like this one:
 
 ```
-[WARN ] python: 3.9.x (C:\path\to\python.exe); Ghidra bundles JPype wheels for 3.9–3.13 only, use 3.13
+[WARN ] python: 3.9.x (C:\path\to\python.exe); airlock supports Python 3.10–3.13 only, use 3.13
 ```
 
-The warning text names 3.9 as the lowest bundled JPype version. The check in the code accepts 3.10 to 3.13.
+The check accepts Python 3.10 to 3.13.
 
 ### PyGhidra
 

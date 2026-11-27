@@ -360,7 +360,7 @@ Example for each code:
 
 ```
 call:   function(target="BigFunction", retry=true)
-result: error decompile_timeout: BigFunction: timeout. The limit is defaults.decompile_timeout_max_s=600 in config.jsonc.
+result: error decompile_timeout: BigFunction: timeout. The limit is decompile_timeout_max_s=600 in config.jsonc.
 
 call:   function(target="BadFunction")
 result: error decompile_failed: BadFunction: <text of the decompiler>.
@@ -574,7 +574,7 @@ Each line starts with `[OK   ]`, `[WARN ]`, `[FAIL ]` or `[FIXED]`. The command 
 
 | Message | Fix |
 |---|---|
-| `python`: the version is not 3.10 to 3.13 (a warning) | Use Python 3.13. `pyproject.toml` requires 3.10 or newer, and the check in `doctor.py` accepts 3.10 to 3.13. The text of the warning names `3.9–3.13`, which is the range of the JPype wheels that Ghidra bundles. |
+| `python`: the version is not 3.10 to 3.13 (a warning) | Use Python 3.13. `pyproject.toml` requires 3.10 or newer, and the check in `doctor.py` accepts 3.10 to 3.13. |
 | `config`: no config file | Run `airlock init --ghidra <folder>`. |
 | `config`: the file is old (`version N < M; ... run airlock config upgrade`) | Run `airlock doctor --fix`, or `airlock config upgrade`. |
 | `config`: the file is not valid JSONC | Fix the file at the line that the message names, or run `airlock init --force`. |
@@ -593,7 +593,7 @@ Each line starts with `[OK   ]`, `[WARN ]`, `[FAIL ]` or `[FIXED]`. The command 
 Example for each message, in the order of the table:
 
 ```
-[WARN ] python: 3.9.13 (C:\path\to\python.exe); Ghidra bundles JPype wheels for 3.9–3.13 only, use 3.13
+[WARN ] python: 3.9.13 (C:\path\to\python.exe); airlock supports Python 3.10–3.13 only, use 3.13
 [WARN ] config: no config file; run `airlock init --ghidra <path>`
 [WARN ] config: version 0 < 1; 5 tools/keys missing; run airlock config upgrade
 [FAIL ] config: C:\Users\<user>\AppData\Roaming\airlock\config.jsonc: invalid JSONC at <line and column>. Fix the file, or run airlock init --force.
