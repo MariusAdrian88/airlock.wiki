@@ -441,11 +441,12 @@ result: error too_big: stream BigStream is over <n> MiB.
 
 | Code | Cause | Fix |
 |---|---|---|
-| `bad_topic` | The topic is not a path of lowercase segments. | Use a topic like `file-format/document/record-header`. |
+| `bad_topic` | The topic is not a path of lowercase segments, or it takes the path of a generated file (the topic `audit-summary`, or a topic that starts with `specs.json/` or `audit-summary.md/`). | Use a topic like `file-format/document/record-header`. |
 | `bad_title` | The title is empty or too long. | Use a title that is 1 to the limit in characters. |
 | `bad_body` | The body is empty or too long. | Use a body that is 1 to the limit in characters. |
 | `bad_status` | The status is not `draft`, `reviewed` or `final`. | Use one of these. |
 | `bad_format` | `spec_export` knows the format `md` only. | Use `md`. |
+| `publish_conflict` | A folder in `clean\specs` has the name of the generated file `specs.json` or `audit-summary.md`. | Move or rename the folder that the error names, then export again. |
 | `bad_source` | A source item is not in a valid form. | Use a form that the message lists. |
 | `sources_required` | `spec_write` needs sources. | Add `sources`. |
 | `spec_has_code` | The text has a code block or code. Specifications may not carry code. | Describe the behaviour in prose and tables. |
@@ -590,7 +591,7 @@ Each line starts with `[OK   ]`, `[WARN ]`, `[FAIL ]` or `[FIXED]`. The command 
 | `pyghidra`: not installed or a wrong version | Run `airlock doctor --fix`. |
 | `ilspycmd`: not found, not set or older than version 11 | Run `airlock doctor --fix`. The .NET tools need it: `dotnet_decompile` (error `tool_missing` without it) and the reading of WPF (BAML) resources for `dotnet_events` (a fact line `wpf: N BAML resources not read (...)` without it). Native analysis does not need it. |
 | `idr_kb_dir`, `delphi sigdb`, `warp_dir`: no files | Optional. Only Delphi naming needs them. See [Frameworks: Delphi](Frameworks-Delphi). |
-| `codex trust`: a project has a Codex profile and the Codex config of the user does not trust its clean folder (a warning) | Run `airlock doctor --fix`. It writes the trust entry. |
+| `codex trust`: a project has a Codex profile and the Codex config of the user does not trust its clean folder (a warning) | Run `airlock doctor --fix`. It writes the trust entry. If the Codex config is not valid TOML, `--fix` changes nothing and warns `could not write <file>: invalid TOML ...`. Repair the file, then run `--fix` again. |
 | `ghidra start`: the worker or Ghidra did not start | Read the code in the message and use its row above. |
 
 Example for each message, in the order of the table:

@@ -152,7 +152,7 @@ The clean answer of `project_open` never shows the path of the dirty folder. The
 
 ### Topics
 
-A topic is a path of lowercase segments. A segment uses the characters `a-z`, `0-9`, `.`, `_` and `-`, and starts with a letter or digit. The topic is at most 120 characters. The topic also names the published file. A segment may not be a reserved Windows device name (`con`, `prn`, `aux`, `nul`, `com1` to `com9`, `lpt1` to `lpt9`) and may not end with a dot.
+A topic is a path of lowercase segments. A segment uses the characters `a-z`, `0-9`, `.`, `_` and `-`, and starts with a letter or digit. The topic is at most 120 characters. The topic also names the published file. A segment may not be a reserved Windows device name (`con`, `prn`, `aux`, `nul`, `com1` to `com9`, `lpt1` to `lpt9`) and may not end with a dot. A topic may not take the path of a file that airlock generates in `clean\specs`: airlock refuses the topic `audit-summary` and every topic that starts with `specs.json/` or `audit-summary.md/`.
 
 ```
 file-format/document/record-header
@@ -167,6 +167,7 @@ File Format                  uppercase and a space
 ../x                         a segment that is not a name
 file-format/con              a reserved Windows device name
 file-format/name.            a segment that ends with a dot
+audit-summary                the name of a generated file (audit-summary.md)
 (121 characters)             longer than 120 characters
 ```
 
@@ -564,7 +565,10 @@ The rules for both eras:
 
 - Only the answer `accept` with `approve` checked counts as a yes. `Decline`, `cancel`, an unchecked box, an error and a client without elicitation all give `error needs_approval`, as before. The same error text applies.
 - A yes has the same effect as `airlock spec-approve --yes`. For `spec_export`, the `reviewed` specs become `final` and the export publishes them. For `spec_write`, the new spec is stored as `final`.
-- The audit table gets the same row (`spec_approve`, profile `person`), and the detail ends with `via elicitation`.
+- A yes for `spec_export` approves only the exact specs that the prompt showed. If an agent writes a new version or a new topic while the prompt is open, that spec is not published. It waits for the next review, and the result line ends with `N from the prompt could not be published; review again` when a spec of the prompt was left out.
+- airlock stores the approvals before it writes any file. If the export fails after that (for example, a disk error), the approved specs stay `final`.
+- If no spec waits for approval, `spec_export` asks nothing and runs. It publishes no new spec, but it withdraws the published topics that are no longer final.
+- The audit table gets the same row (`spec_approve`, profile `person`). For `spec_write`, the detail ends with `via elicitation`.
 - The answer comes from the user of the client. No tool parameter can approve, so an agent cannot approve its own specs. Whether a client shows the prompt to the user, and does not answer it by itself, is the behaviour of the client.
 
 Example. The agent calls `spec_write` with `status=final`, and the user accepts the prompt:
@@ -602,7 +606,9 @@ no reviewed specs to approve
 airlock: no project 'nosuch'
 ```
 
-If a spec fails the filter at the publish step, the line ends with `; 1 failed the filter`.
+If a spec fails the filter at the publish step, the line ends with `; 1 failed the filter`. If a spec changes between the printout and the publish step, airlock does not publish it, and the line ends with `; 1 could not be published, review again`.
+
+The printout also shows `final` specs that are not published at their latest version, so the person sees every spec that the command publishes. If nothing waits, `--yes` still runs the publish step, and it withdraws the topics that are no longer final.
 
 The person reads the printed text. This is the human review step of the clean-room process.
 
@@ -613,7 +619,9 @@ The person reads the printed text. This is the human review step of the clean-ro
 1. The filter runs again on each spec. A spec that fails is refused. If it was published earlier, it is withdrawn.
 2. For each topic, airlock writes `clean\specs\<topic>.md`.
 3. airlock writes `specs.json` and `audit-summary.md`.
-4. Topics under the prefix that are no longer final are withdrawn. The file and the entry are removed, and empty folders are removed.
+4. Topics under the prefix that are no longer final are withdrawn. The file and the entry are removed, and empty folders are removed. airlock removes only regular files inside `clean\specs`. It does not follow a link out of the folder, and it never removes `specs.json` or `audit-summary.md`.
+
+If a folder in `clean\specs` has the name `specs.json` or `audit-summary.md`, airlock cannot write the generated file. The export writes nothing and returns `error publish_conflict`. Move or rename the folder, then export again.
 5. Every write is atomic (temporary file, then replace).
 
 A published file has a front matter:

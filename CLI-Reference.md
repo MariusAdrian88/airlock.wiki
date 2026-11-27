@@ -266,7 +266,7 @@ Each record starts with a header of 8 bytes. ...
 1 specs read above. Run again with --yes to approve and publish them.
 ```
 
-The exit code is 1 in this mode. If no spec has the status `reviewed`, the output is `no reviewed specs to approve` and the exit code is 0.
+The list also holds `final` specs that are not published at their latest version. The exit code is 1 in this mode. If no spec waits, the output is `no reviewed specs to approve` and the exit code is 0.
 
 Step 2. Approve and publish.
 
@@ -278,7 +278,9 @@ airlock spec-approve myproject --prefix file-format --yes
 approved 1; published 1 specs to <projects_root>\myproject\clean\specs
 ```
 
-The line can end with `; N failed the filter` (a spec that the specification filter rejects) and `; N withdrawn` (a published topic that is no longer final).
+The line can end with `; N failed the filter` (a spec that the specification filter rejects), `; N withdrawn` (a published topic that is no longer final) and `; N could not be published, review again` (a spec that changed after the printout). The command publishes only the specs that it printed. With `--yes` and no spec that waits, the command still withdraws the topics that are no longer final.
+
+If a folder in `clean\specs` blocks `specs.json` or `audit-summary.md`, the output is `airlock: '<path>' is a directory blocking a generated file, move or rename it and retry` and the exit code is 2.
 
 If the project does not exist, the output is `airlock: no project 'myproject'` and the exit code is 2. See [Clean-Room Workflow](Clean-Room-Workflow).
 

@@ -367,7 +367,7 @@ spec 11 x/final v1 final
 | Code | Cause |
 |---|---|
 | `unbound` | No project is open. |
-| `bad_topic` | The topic is not valid. |
+| `bad_topic` | The topic is not valid, or it takes the path of a generated file (the topic `audit-summary`, or a topic that starts with `specs.json/` or `audit-summary.md/`). |
 | `bad_status` | The status is not `draft`, `reviewed` or `final`. |
 | `bad_title`, `bad_body` | The length is outside the limit. |
 | `spec_has_code`, `spec_has_ghidra_names`, `spec_has_bytes`, `spec_has_address` | The filter rejected the title or the body. |
@@ -765,7 +765,9 @@ Example 5: the `format` parameter. `md` is the only value. The tool changes uppe
 spec_export(format="md")
 ```
 
-Errors: `bad_format`, `needs_approval` (the config key `require_spec_review` is on; the user must approve in the client, or a person must run `airlock spec-approve`), `unbound`. See [Troubleshooting](Troubleshooting).
+With `require_spec_review` on, the export publishes only the specs that the user approved in the prompt. A spec that changed during the prompt is counted as `N not eligible for this approval and left out`.
+
+Errors: `bad_format`, `needs_approval` (the config key `require_spec_review` is on; the user must approve in the client, or a person must run `airlock spec-approve`), `publish_conflict` (a folder in `clean\specs` has the name `specs.json` or `audit-summary.md`; the export writes nothing), `unbound`. See [Troubleshooting](Troubleshooting).
 
 ```
 spec_export(format="html")
