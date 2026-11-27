@@ -642,6 +642,8 @@ A dirty session runs the following checks once for each project and server proce
 | C++ entry points without a function | Created, then relinked |
 | Ready binaries whose decompile pass was cut short | The pass resumes. It plans only functions without a valid row |
 
+The tool `reindex` runs the same steps on request, and more. Its scope `stale` runs the steps of the table above for the ready binaries. Its scope `analyzers` also runs every framework analyzer again. Its scope `all` also reads the functions, edges, strings, imports and exports again from the Ghidra project. The steps run in this order: re-read (scope `all`), invalidate (scopes `analyzers` and `all`), collector fixups, resources, .NET, C++, Delphi, Qt, missing functions, Qt dispatch, relink, links (scopes `analyzers` and `all`), features, decompile queue. Notes, specs and agent features are kept. See [Tools-Map-and-Admin](Tools-Map-and-Admin#reindex) and [Storage-and-Index](Storage-and-Index#reindex).
+
 A binary that shows `interrupted` is queued again the first time a tool needs it. The tool then answers with `... resumed after a server stop`.
 
 Example of the session line after the checks. The first `project_open` of a project after a server stop answers with the counts, and the refresh runs in the background:

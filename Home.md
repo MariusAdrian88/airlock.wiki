@@ -113,9 +113,9 @@ airlock worker  (Python + PyGhidra + JVM)
 | Page | Description |
 |---|---|
 | [Tools Overview](Tools-Overview) | All tool sets, the catalog flags and which tools are off by default. |
-| [Tools: Core and Types](Tools-Core-and-Types) | Search, read and follow code; data types. |
+| [Tools: Core and Types](Tools-Core-and-Types) | Search, read and follow code; search and inspect data types. |
 | [Tools: Annotate](Tools-Annotate) | Tools that write to the Ghidra project. |
-| [Tools: Map and Admin](Tools-Map-and-Admin) | Project map, features, subsystems, queue and status. |
+| [Tools: Map and Admin](Tools-Map-and-Admin) | Project map, features, subsystems, queue and status, reindex and frontier. |
 | [Tools: Dataflow](Tools-Dataflow) | Value tracing, switch tables and constants. |
 | [Tools: Resources and File Formats](Tools-Resources-and-File-Formats) | PE resources and raw file inspection. |
 | [Tools: Specifications](Tools-Specifications) | Write, read, list and export specifications. |

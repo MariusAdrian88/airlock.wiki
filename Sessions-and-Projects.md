@@ -318,7 +318,7 @@ ghidra  C:\Tools\ghidra_12.1.4_PUBLIC (Ghidra 12.1.4)
 jdk     auto
 logs    worker ...\worker.log; server ...\server.log
         project ...\demo\dirty\.airlock\logs\project.log
-tools (52): open_binary list_binaries outline search ...
+tools (51): open_binary list_binaries outline search ...
 worker  not started
 ```
 
@@ -342,7 +342,7 @@ worker  error ghidra_start_failed: PyGhidra exited during startup (...); see log
 project_info                                    # unbound
 airlock 0.1.0 | profile dirty (role dirty) | writes on
 ...
-tools (5): projects project_open project_create program_scan project_info (+47 more after project_open)
+tools (5): projects project_open project_create program_scan project_info (+48 more after project_open)
 ```
 
 ## Profiles and roles

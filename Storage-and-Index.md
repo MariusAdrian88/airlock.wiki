@@ -482,19 +482,31 @@ Migrations create tables only. A derived table that a new version adds is filled
 
 ## Reindex
 
-`reindex` is a name in the tool catalog (admin set, description "Rebuild stale parts of the index"). In the current code it has no implementation yet. A call returns this line:
+The tool `reindex` rebuilds derived parts of the index in the background. See [Tools-Map-and-Admin](Tools-Map-and-Admin#reindex) for the parameters and examples. It takes `binary` (empty means every ready binary of the project) and `scope`.
+
+| Scope | What it rebuilds |
+|---|---|
+| `stale` (default) | The parts whose version key is older than the code: resources, .NET, C++, Delphi (IDR) and Qt tables, missing functions, links and features. It also queues the decompiles whose function version or analysis profile changed. The collector fixups run only when the stored collector version differs from the worker version. |
+| `analyzers` | The `stale` parts, and every framework analyzer again from the stored file and the Ghidra project. The tool first marks the analyzer version keys as invalid. |
+| `all` | The extraction tables (functions, edges, strings, imports, exports) are read again from the Ghidra project. Then it does everything that `analyzers` does. Functions are updated in place, so their ids, decompiles and notes stay. |
+
+What stays: notes, specs and agent features. They are the only parts of the index that cannot be rebuilt, and `reindex` never changes them. The Ghidra project is not changed.
+
+- A binary with no Ghidra program in the project gets a fact line with `scope=all`. Its extraction tables stay as they are, because they need a full re-analysis.
+- A binary that is not ready is skipped, and a line says so.
+- Jobs run one at a time on a background thread. `index_status` shows each job as `reindex r1 (all, 1 binary): running, step 3/8 fixups, 12s`, and then `done, 8/8 steps in 35s`. The last 5 finished jobs stay in the list.
+- If nothing needs a rebuild, the tool says `nothing to rebuild` and starts no job.
 
 ```
-error not_implemented: reindex is planned for M3 and not available yet.
+reindex(scope="all")
+reindex r1 queued: scope all, 1 binary, 8 steps (re-read, invalidate, fixups, resources, C++, relink, links, features); progress in index_status.
 ```
 
-Stale data is rebuilt in these ways instead:
+Stale data is also rebuilt in these ways, without a call:
 
 - Opening a project in a dirty session runs the refresh steps. They rebuild framework tables, links and features whose version is older than the code.
 - A decompile row that is stale is recomputed when the function is requested, or by the background pass.
 - `program_add` queues files that are not yet in the project.
-
-The design plans `reindex(binary, scope=stale|all|analyzers)` that returns a job id.
 
 ## Disk use
 

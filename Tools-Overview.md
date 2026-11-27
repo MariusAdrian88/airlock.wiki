@@ -25,14 +25,7 @@ Rules:
 - A tool is exposed when it is not in `disabled_tools`, its set is not in `disabled_sets`, and (for write tools) `allow_writes` is on.
 - The sets `delphi` and `dotnet` and the tool `patch_bytes` are off by default. Remove them from the lists to turn them on.
 - A name that is not in the catalog gives a warning (`unknown tool` or `unknown set`) and is ignored. `airlock doctor` reports it.
-- A tool in the catalog that has no implementation yet is not advertised to the agent. In this version these tools are not implemented: `type_inspect`, `type_search`, `reindex` and `frontier`. A direct call returns `error not_implemented`. The project map (tool `overview`) already contains the frontier list.
-
-```
-frontier()
-error not_implemented: frontier is planned for M3 and not available yet.
-```
-
-The numbers of the milestones are `M2` for `type_inspect` and `type_search`, and `M3` for `reindex` and `frontier`. A name that is not in the catalog returns `error unknown_tool: <name> is not a tool of this server.`
+- Every tool of the catalog is implemented in this version. A name that is not in the catalog returns `error unknown_tool: <name> is not a tool of this server.`
 - A clean profile or a clean session exposes only the `clean_safe` tools. `disabled_tools` can remove more of them. It cannot add any.
 
 ### Example: change the tool list
@@ -42,17 +35,17 @@ The tool `project_info` shows the tools that the session can call. It lists tool
 ```
 airlock 0.1.0 | profile dirty (role dirty) | writes on
 session role dirty | project demo
-tools (47): open_binary list_binaries outline search function xrefs callgraph
-   strings rename retype comment annotate struct_define rtti_classes vtable
+tools (51): open_binary list_binaries outline search function xrefs callgraph
+   strings type_inspect type_search rename retype comment annotate struct_define rtti_classes vtable
    mfc_message_maps qt_metaobjects pe_resources dialogs menus string_tables
    version_info trace_values switch_tables constants ole_streams hexdump
    file_diff record_guess spec_write spec_read spec_list spec_export overview
    project_describe features feature feature_define path graph_export
-   program_add function_map cluster_label index_status program_scan projects
-   project_info
+   program_add function_map cluster_label reindex frontier index_status
+   program_scan projects project_info
 ```
 
-The list has no `patch_bytes` (tool `disabled_tools`), no `delphi_*` tools (set `delphi`) and no `dotnet_*` tools (set `dotnet`). It has no `project_open` and no `project_create`, because a bound session cannot call them. It has no `type_inspect`, `type_search`, `reindex` and `frontier`, because they are not implemented.
+The list has no `patch_bytes` (tool `disabled_tools`), no `delphi_*` tools (set `delphi`) and no `dotnet_*` tools (set `dotnet`). It has no `project_open` and no `project_create`, because a bound session cannot call them.
 
 To turn on the set `delphi` and the tool `patch_bytes`, and to hide the tool `hexdump`, write this in `config.jsonc`:
 
@@ -68,23 +61,23 @@ To turn on the set `delphi` and the tool `patch_bytes`, and to hide the tool `he
 The command line does the same: `airlock config --set disabled_sets dotnet` and `airlock config --set disabled_tools hexdump`. The server reads the file when it starts. Restart the server. The new `project_info` output is:
 
 ```
-tools (50): open_binary list_binaries outline search function xrefs callgraph
-   strings rename retype comment annotate struct_define patch_bytes
+tools (54): open_binary list_binaries outline search function xrefs callgraph
+   strings type_inspect type_search rename retype comment annotate struct_define patch_bytes
    rtti_classes vtable mfc_message_maps qt_metaobjects delphi_classes
    delphi_forms delphi_events pe_resources dialogs menus string_tables
    version_info trace_values switch_tables constants ole_streams file_diff
    record_guess spec_write spec_read spec_list spec_export overview
    project_describe features feature feature_define path graph_export
-   program_add function_map cluster_label index_status program_scan projects
-   project_info
+   program_add function_map cluster_label reindex frontier index_status
+   program_scan projects project_info
 ```
 
-Three names were added (`delphi_classes`, `delphi_forms`, `delphi_events`), plus `patch_bytes`. One name was removed (`hexdump`). To hide all write tools, set `allow_writes` to `false`: the list then has 42 tools and no `rename`, `retype`, `comment`, `annotate` and `struct_define`.
+Three names were added (`delphi_classes`, `delphi_forms`, `delphi_events`), plus `patch_bytes`. One name was removed (`hexdump`). To hide all write tools, set `allow_writes` to `false`: the list then has 48 tools and no `rename`, `retype`, `comment`, `annotate` and `struct_define`.
 
 In an unbound session the list is short and ends with a count:
 
 ```
-tools (5): program_scan project_create projects project_open project_info (+44 more after project_open)
+tools (5): program_scan project_create projects project_open project_info (+48 more after project_open)
 ```
 
 A clean session shows the clean-safe tools only. After `project_open` with the role `clean` the output is:
@@ -170,10 +163,10 @@ The server exposes tools only. It does not publish MCP resources or MCP prompts.
 | Set | Default | Tools | Documented in |
 |---|---|---|---|
 | core | on | `open_binary`, `list_binaries`, `outline`, `search`, `function`, `xrefs`, `callgraph`, `strings` | [Tools-Core-and-Types](Tools-Core-and-Types) |
-| types | on | `type_inspect`, `type_search` (planned, not implemented) | [Tools-Core-and-Types](Tools-Core-and-Types) |
+| types | on | `type_inspect`, `type_search` | [Tools-Core-and-Types](Tools-Core-and-Types) |
 | annotate | on, needs `allow_writes` | `rename`, `retype`, `comment`, `annotate`, `struct_define`, `patch_bytes` (off by default) | [Tools-Annotate](Tools-Annotate) |
 | map | on | `overview`, `project_describe`, `features`, `feature`, `feature_define`, `path`, `graph_export` | [Tools-Map-and-Admin](Tools-Map-and-Admin) |
-| admin | on | `index_status`, `program_scan`, `project_create`, `projects`, `project_open`, `project_info`, `program_add`, `function_map`, `cluster_label`, `reindex` (planned), `frontier` (planned) | [Tools-Map-and-Admin](Tools-Map-and-Admin) |
+| admin | on | `index_status`, `program_scan`, `project_create`, `projects`, `project_open`, `project_info`, `program_add`, `function_map`, `cluster_label`, `reindex`, `frontier` | [Tools-Map-and-Admin](Tools-Map-and-Admin) |
 | dataflow | on | `trace_values`, `switch_tables`, `constants` | [Tools-Dataflow](Tools-Dataflow) |
 | resources | on | `pe_resources`, `dialogs`, `menus`, `string_tables`, `version_info` | [Tools-Resources-and-File-Formats](Tools-Resources-and-File-Formats) |
 | fileformat | on | `ole_streams`, `hexdump`, `file_diff`, `record_guess` | [Tools-Resources-and-File-Formats](Tools-Resources-and-File-Formats) |

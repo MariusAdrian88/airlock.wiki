@@ -39,7 +39,7 @@ Quick start for any problem:
 | `wrong_role` | The tool is not allowed for this role or this server profile. A clean session has no code tools. The server was started with another `--profile`. | Use a dirty session, or use a spec tool. Register a server with the other profile. |
 | `writes_disabled` | `allow_writes` is off. | Run `airlock config --set allow_writes true` and restart the client. |
 | `unknown_tool` | The name is not a tool of this server. | Check the name in [Tools Overview](Tools-Overview). |
-| `not_implemented` | The tool is planned and not available yet. The tools `reindex`, `frontier`, `type_inspect` and `type_search` are in this state. | Use another tool. |
+| `not_implemented` | The name is in the tool catalog, but the server has no code for it. No tool of this version returns this error. | Update airlock. See [Tools Overview](Tools-Overview). |
 
 Example for each code:
 
@@ -65,8 +65,8 @@ result: error writes_disabled: allow_writes is off in config.jsonc.
 call:   a name that the catalog does not know         (a direct call; an MCP client cannot send it)
 result: error unknown_tool: nosuchtool is not a tool of this server.
 
-call:   reindex()
-result: error not_implemented: reindex is planned for M3 and not available yet.
+call:   a catalog name that has no code             (no such tool in this version)
+result: error not_implemented: <tool> is planned for <milestone> and not available yet.
 ```
 
 Example: the agent binds a clean role on a server that has `--profile dirty`.
@@ -167,6 +167,7 @@ result: error not_ready: no analysed binary outside the runtime group.
 | `no_program` | The binary is not in the Ghidra project, or the project switched. | Call the tool again: the server retries this failure itself. If the binary is not in the project, call `program_add`. If it repeats, restart the client and read `worker.log`. |
 | `wrong_project` | The worker works on another project. | Retry when the other work is done. |
 | `project_locked` | Another process holds the Ghidra project. | Close the project in the Ghidra GUI. |
+| `bad_scope` | The `scope` of `reindex` is not `stale`, `all` or `analyzers`. | Use one of the three values. |
 
 Example:
 
@@ -199,6 +200,9 @@ result: error wrong_project: the worker has <path> open, not <path>. Retry once 
 
 call:   a call while the Ghidra GUI holds the project
 result: error project_locked: <text>. Close the project in the Ghidra GUI. details in logs\worker.log.
+
+call:   reindex(scope="everything")
+result: error bad_scope: scope 'everything' is not one of stale, all, analyzers.
 ```
 
 The text of `no_program` names the step `import_binary`. In the tool list of this version, the tools that add a binary to a project are `open_binary` and `program_add`.
@@ -644,6 +648,9 @@ Run `airlock doctor --start` again after you set `jdk_dir`, and read the log tha
 | Analysis is slow. | Real-time scanning slows the Ghidra project writes. | Add a Windows Defender exclusion. See [Installation](Installation#windows-defender-exclusion). |
 | The computer is slow while the agent works. | The background decompile pass uses the processors. | Set `bulk_decompile` to `lazy`, or lower `decompile_cpu_min` and `decompile_cpu_max`. |
 | A long answer ends with `… N more lines. cursor=<id>`. | The answer is over the budget. | Call the tool with `cursor=<id>`, or raise the budget with `budget=`. |
+| A framework table, a link or a feature looks old after an update of airlock. | The stored version of that part is older than the code. | Call `reindex` (scope `stale`). Read the progress with `index_status`. |
+| A framework table is wrong, or a decompile or link is missing. | The derived data is damaged or was built by a bug. | Call `reindex(scope="analyzers")`. |
+| The functions, strings, imports or edges of a binary look wrong or old. | The extraction tables do not match the Ghidra project. | Call `reindex(scope="all")`. Notes, specs and agent features stay. |
 | The config change has no effect. | The client keeps the old server process. | Restart the client. |
 | `airlock config --set` says `set failed (file restored)`. | The new value made the file invalid. | Read the message, and use a valid value. The file is unchanged. |
 
@@ -668,6 +675,15 @@ result: <the first part>
 
 call:   function(cursor="c_7f3a")
 result: <the next part>
+
+call:   reindex()                                     (a part is older than the code)
+result: reindex r1 queued: scope stale, 1 binary, <N> steps (<step kinds>); progress in index_status.
+
+call:   reindex(scope="analyzers", binary="app.exe")  (a framework table is wrong)
+result: reindex r2 queued: scope analyzers, 1 binary, <N> steps (<step kinds>); progress in index_status.
+
+call:   reindex(scope="all")                          (the extraction tables look wrong)
+result: reindex r3 queued: scope all, 1 binary, <N> steps (re-read, invalidate, <step kinds>); progress in index_status.
 ```
 
 For a slow computer, set `bulk_decompile` to `lazy`:

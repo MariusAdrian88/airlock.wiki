@@ -330,7 +330,6 @@ error not_found: no function or import named 'Nope' in 3 ready binaries.
 error external: KERNEL32!ReadFile is an imported function with no code.
 error writes_disabled: allow_writes is off in config.jsonc.
 error bad_name: InvalidInputException: invalid characters.
-error not_implemented: reindex is planned for M3 and not available yet.
 ```
 
 A message that is a status and not an error, and a worker error:

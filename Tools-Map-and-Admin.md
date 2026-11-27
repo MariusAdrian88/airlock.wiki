@@ -4,7 +4,7 @@ Samples use placeholder values. See [Tools-Overview](Tools-Overview) for the set
 
 ## Common behaviour
 
-- **Role.** `overview`, `project_describe`, `features`, `feature`, `feature_define`, `path`, `graph_export`, `function_map` and `cluster_label` need a project bound to the session. They are not clean-safe. A clean session gets `error wrong_role`.
+- **Role.** `overview`, `project_describe`, `features`, `feature`, `feature_define`, `path`, `graph_export`, `function_map`, `cluster_label`, `reindex` and `frontier` need a project bound to the session. They are not clean-safe. A clean session gets `error wrong_role`.
 
 ```
 overview()
@@ -16,13 +16,8 @@ error wrong_role: features is not available in a clean-room session (clean tools
 - **Unbound sessions.** Before a project is bound, only `projects`, `project_open`, `project_create`, `program_scan` and `project_info` work. The tool `index_status` is always on, but it needs a bound session like the other tools.
 - **Always-on tools.** `index_status`, `program_scan`, `project_create`, `projects`, `project_open` and `project_info` cannot be disabled.
 - **Budget and paging.** The default budget is `token_budget` (2000 tokens). `budget=` overrides it for one call (`max_budget` caps it). A cut result ends with `… N more lines. cursor=<id>`.
-- **Writes of these tools.** `project_describe`, `feature_define` and `cluster_label` write agent data into the index and rewrite the project maps `PROJECT.md` in `dirty\` and `clean\`. They do not change the Ghidra project and do not need `allow_writes`.
-- **Not implemented.** The catalog lists `reindex` and `frontier` in the set `admin`. They are planned and not available. The tool list does not show them. A direct call returns `error not_implemented`. The project map already has a Frontier section. Read it with `overview`.
-
-```
-reindex()
-error not_implemented: reindex is planned for M3 and not available yet.
-```
+- **Writes of these tools.** `project_describe`, `feature_define` and `cluster_label` write agent data into the index and rewrite the project maps `PROJECT.md` in `dirty\` and `clean\`. `reindex` rebuilds derived data and rewrites the same maps. These tools do not change the Ghidra project and do not need `allow_writes`.
+- **Background jobs.** `reindex` starts a job and returns a job id. `index_status` shows the progress of the job. Jobs run one at a time.
 
 ## Set map
 
@@ -37,7 +32,7 @@ Set: map. Flags: none (dirty session only).
 | `cursor` | string | empty | Continue a cut result. |
 | `budget` | integer | 0 | Token budget. 0 means the default. |
 
-The map has these sections, in this order: `Purpose`, `Binaries`, `Relations`, `Features`, `Subsystems`, `Knowledge`, `Frontier`, `Where to write`. A `Frameworks` section is inserted before `Features` when the program uses a known framework. It lists the tools for that framework and, when a tool is hidden by the configuration, the `airlock config --set` command that shows it. The Frontier section lists unnamed functions that are called often, with the strings and imports that hint at their purpose. Each line carries identifiers for the next call.
+The map has these sections, in this order: `Purpose`, `Binaries`, `Relations`, `Features`, `Subsystems`, `Knowledge`, `Frontier`, `Where to write`. A `Frameworks` section is inserted before `Features` when the program uses a known framework. It lists the tools for that framework and, when a tool is hidden by the configuration, the `airlock config --set` command that shows it. The Frontier section lists the first 10 functions of the ranking of the tool `frontier`: functions that still have a Ghidra default name and that other functions call often, with the strings and imports that hint at their purpose. Each line carries identifiers for the next call.
 
 Example 1, the full map. The text is cut here. Each `<...>` is a placeholder:
 
@@ -67,9 +62,9 @@ notes 0 | specs 0 | published specs 0 | open questions 0
 recently named: none yet
 Detail: spec_list, annotate(...) adds notes; a feature key is a topic prefix.
 ## Frontier
-util_log (0x00001700) in app.exe | 21 callers
-Load (0x00001100) in app.exe | 1 caller | "brew.cfg"
-Read (0x00001300) in app.exe | 2 callers | calls ReadFile
+FUN_00001700 (0x00001700) in app.exe | 21 callers
+FUN_00001100 (0x00001100) in app.exe | 1 caller | "brew.cfg"
+FUN_00001300 (0x00001300) in app.exe | 2 callers | calls ReadFile
 ## Where to write
 Your own files: <project>\dirty\work (create it). Never write inside <project>\dirty\.airlock.
 Names, types, comments: rename / retype / comment / annotate (they update Ghidra).
@@ -1022,7 +1017,7 @@ session role unbound | project -
 ghidra  <ghidra_dir> (Ghidra <version>)
 jdk     <jdk_dir>
 logs    worker <data>\logs\worker.log; server <data>\logs\server.log
-tools (5): program_scan project_create projects project_open project_info (+44 more after project_open)
+tools (5): program_scan project_create projects project_open project_info (+48 more after project_open)
 worker  not started
 ```
 
@@ -1045,7 +1040,7 @@ project_info(check_ghidra=true)
 
 ```
 ...
-tools (47): open_binary list_binaries ...
+tools (51): open_binary list_binaries ...
 warning: config: spec_list is always on and cannot be disabled (ignored)
 worker  error <code>: <message> (log: <data>\logs\worker.log)
 ```
@@ -1065,6 +1060,8 @@ Set: admin. Flags: always_on (needs a bound session).
 | `project` | string | empty | One project. Empty means the open project, or every project. |
 
 Output: the worker state, the log paths, then one block per project. The block has the queue summary with the time estimate, the current file, and one line per binary (up to 16, then `+N more`). A ready binary shows the counts of functions, strings, imports and edges, the decompile progress (`decompiled X/Y`, the rate and the number of threads while the background pass runs), the cross-binary links and the analysis time.
+
+After the binary lines, the block lists the jobs of `reindex` for that project: the unfinished jobs and the last 5 finished jobs. A job has one line. Fact lines (at most 6) follow it, with four spaces of indent. Example 5 shows the lines.
 
 Example 1, during analysis:
 
@@ -1112,6 +1109,16 @@ Example 4, a binary that waits and a binary that failed. The `+N more` line show
   #3 helper.dll queued: waiting, position 1 of 1, est ~30s
   #4 broken.dll error: <reason from the worker>
   +20 more
+```
+
+Example 5, the lines of a `reindex` job (see [reindex](#reindex)). The line shows the step number and name while the job runs, and the step count and the time when it ends. A failed step adds `, N failed` and a fact line:
+
+```
+  reindex r1 (all, 1 binary): queued, step 1/8, 0s
+  reindex r1 (all, 1 binary): running, step 3/8 fixups, 12s
+  reindex r1 (all, 1 binary): done, 8/8 steps in 35s
+  reindex r2 (stale, 1 binary): done, 3/3 steps, 1 failed in 4s
+    resources app.exe: error <code>: <message>
 ```
 
 A call in an unbound session returns `error unbound: no project is open. projects: demo, other.` A call in a clean session returns `error wrong_role`.
@@ -1323,16 +1330,218 @@ error too_long: label has 200 characters, the limit is 60.
 
 Errors: `not_found`, `too_long`, `unbound`.
 
-### reindex and frontier
+### reindex
 
-Planned tools of the set admin. `reindex` is meant to rebuild stale parts of the index. `frontier` is meant to rank unnamed functions to reverse next. Neither is implemented. The server does not advertise them. A direct call returns:
+Rebuilds derived parts of the index in the background and returns a job id. The call returns at once. The job runs on a background thread.
+
+Set: admin. Flags: none (dirty session only). The tool does not change the Ghidra project names, types or comments, and it does not need `allow_writes`.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `binary` | string | empty | One binary (name or sha256 prefix). Empty means every ready binary of the open project. |
+| `scope` | string | `stale` | `stale`, `analyzers` or `all`. The value ignores case. |
+
+The scopes:
+
+| Scope | What it rebuilds |
+|---|---|
+| `stale` | Only the parts whose version key changed: resources, .NET, C++, Delphi (IDR) and Qt tables, missing functions, cross-binary links and features. It also queues the decompiles of functions whose version or analysis profile changed. The collector fixups run only when the stored collector version differs from the worker version. |
+| `analyzers` | Every analyzer again, from the stored file and the existing Ghidra project: resources, .NET, C++, Delphi (IDR), Qt, links and features, and the collector fixups. The tool first marks the analyzer version keys as invalid. |
+| `all` | The extraction tables (functions, edges, strings, imports, exports) are read again from the Ghidra project. Then it does everything `analyzers` does. Functions are updated in place, so their ids, decompiles and notes stay. The edges, strings, imports and exports are replaced. |
+
+Kept in every scope: notes, specs and agent features (`feature_define`). They are not in the rebuilt tables. The Ghidra project is the source of truth and is not changed.
+
+Rules of the job:
+
+- Jobs run one at a time. A second job waits for the first one to end. The job ids are `r1`, `r2` and so on.
+- The progress is in `index_status` (see below). The last 5 finished jobs stay in that list.
+- A step that fails does not stop the others. The failure shows as a fact line under the job in `index_status`. The job state is `failed` only when every step failed.
+- A binary that is not ready (still analysing or failed) is skipped. A line says so. With `binary=` the tool returns the `not_analysed` error instead.
+- A binary with no Ghidra program in the project cannot be read again. With `scope=all` the tool adds a fact line and leaves its extraction tables as they are. A managed-only .NET binary has no Ghidra program. Its tables are rebuilt from the metadata.
+- If no step is needed, the tool starts no job and says so.
+
+Example 1, `scope=all` for one binary (real output from the open-source program `WinMTR64.exe`):
+
+```
+reindex(scope="all")
+```
+
+```
+reindex r1 queued: scope all, 1 binary, 8 steps (re-read, invalidate, fixups, resources, C++, relink, links, features); progress in index_status.
+```
+
+Example 2, the progress while the job runs and after it:
+
+```
+index_status()
+```
+
+```
+  reindex r1 (all, 1 binary): running, step 3/8 fixups, 12s
+```
+
+```
+  reindex r1 (all, 1 binary): done, 8/8 steps in 35s
+```
+
+Example 3, the default scope `stale` for one binary (placeholder numbers):
+
+```
+reindex(binary="app.exe")
+```
+
+```
+reindex r2 queued: scope stale, 1 binary, <N> steps (resources, features and map); progress in index_status.
+```
+
+Example 4, scope `analyzers` for the whole project. A binary that is not ready gets a line (placeholder text):
+
+```
+reindex(scope="analyzers")
+```
+
+```
+reindex r3 queued: scope analyzers, 2 binaries, <N> steps (invalidate, fixups, resources 2, C++ 2, links 2, features and map); progress in index_status.
+plug.dll: 62%, 41s; skipped.
+```
+
+Example 5, nothing to rebuild. Every derived part is current:
+
+```
+reindex()
+```
+
+```
+reindex stale: nothing to rebuild in 1 binary; every derived part is current.
+```
+
+Example 6, a binary with no Ghidra program. The fact line comes after the first line:
+
+```
+reindex(binary="app.exe", scope="all")
+```
+
+```
+reindex r4 queued: scope all, 1 binary, <N> steps (<step kinds>); progress in index_status.
+app.exe: no Ghidra program in the project; the extraction tables need a full re-analysis and stay as they are.
+```
+
+Example 7, a failed step, as it shows in `index_status` (placeholder text):
+
+```
+  reindex r1 (all, 1 binary): done, 8/8 steps, 1 failed in 35s
+    <step> <binary>: error <code>: <message>
+```
+
+Example 8, error lines. Each line comes from the call above it:
+
+```
+reindex(scope="everything")
+error bad_scope: scope 'everything' is not one of stale, all, analyzers.
+
+reindex(binary="nope.exe")
+error not_found: no binary 'nope.exe' in project 'proj' (have: host.exe, plug.dll, tool.exe).
+
+reindex(binary="plug.dll")
+error not_analysed: binary 'plug.dll' is analysing (62%, 41s).
+
+reindex()
+error no_binary: project 'proj' has no binaries.
+
+reindex()
+error not_analysed: no binary of the project is ready.
+```
+
+The last two lines show a project with no binary and a project whose binaries are all not ready.
+
+Errors: `bad_scope`, `not_found`, `ambiguous_binary`, `no_binary`, `not_analysed`, `unbound`, `wrong_role`.
+
+Notes: use `scope=stale` after you update airlock. Use `analyzers` when a framework table looks wrong. Use `all` when the extraction tables are wrong or out of date. See [Storage-and-Index](Storage-and-Index) for the files and [Indexing-Pipeline](Indexing-Pipeline) for the steps.
+
+### frontier
+
+Ranks the unnamed functions that other functions call. The agent uses it to choose which function to reverse next. The `Frontier` section of `overview` shows the first 10 lines of the same ranking.
+
+Set: admin. Flags: none (dirty session only).
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `limit` | integer | 20 | Lines per page. A value below 1 is read as 1. |
+| `binary` | string | empty | One binary (name or sha256 prefix). Empty means every ready binary of the open project that is not in the runtime group. |
+| `cursor` | string | empty | Continue a cut result. |
+| `budget` | integer | 0 | Token budget. |
+
+Which functions are ranked: only functions that still have a Ghidra default name (`FUN_` and an address). A function that has a library name, a demangled name or a name that you set with `rename` is not in the list. Thunks, imports, functions outside normal memory and managed .NET methods are not in the list. A function must have at least one caller that is a different function.
+
+The tool takes the 120 most called functions of each binary, then the 120 best of all of them, and gives each a score:
+
+`score = callers + 3 (if the function uses strings or imports) + 2 (if it has a UI link)`
+
+Output: a head line, then one line per function, best score first:
+
+`[<binary>] <address> <name> | score <n> | callers <n> callees <n> | <evidence>`
+
+The evidence is up to 2 strings that the function uses, `calls <import>` for up to 3 imports, and `ui <hint>` for a UI link (for example a dialog or a menu command). The evidence part is missing when there is none. The head line is:
+
+`frontier: <N> ranked of <M> unnamed called functions; score = callers + 3 for strings or imports + 2 for a UI link`
+
+Example 1, the default call (real rows from the open-source program `WinMTR64.exe`, without their evidence parts; `N` and `M` are placeholders):
 
 ```
 frontier()
-error not_implemented: frontier is planned for M3 and not available yet.
-
-reindex()
-error not_implemented: reindex is planned for M3 and not available yet.
 ```
 
-The Frontier section of `overview` gives the same ranking today.
+```
+frontier: N ranked of M unnamed called functions; score = callers + 3 for strings or imports + 2 for a UI link
+[WinMTR64.exe] 0x000000014000b804 FUN_14000b804 | score 1176 | callers 1176 callees 1
+[WinMTR64.exe] 0x0000000140006560 FUN_140006560 | score 613 | callers 613 callees 0
+[WinMTR64.exe] 0x0000000140001000 FUN_140001000 | score 476 | callers 476 callees 2
+```
+
+Example 2, a row with evidence (placeholders):
+
+```
+[app.exe] 0x00401100 FUN_00401100 | score 12 | callers 7 callees 3 | "brew.cfg"; calls ReadFile; ui <hint>
+```
+
+Example 3, a short page and the next page:
+
+```
+frontier(limit=2)
+frontier(cursor="c_0377")
+```
+
+```
+frontier: N ranked of M unnamed called functions; score = ...
+[app.exe] 0x00401100 FUN_00401100 | score ...
+[app.exe] 0x00401200 FUN_00401200 | score ...
+… 18 more lines. cursor=c_0377
+```
+
+Example 4, one binary and a larger budget:
+
+```
+frontier(binary="app.exe", limit=50, budget=4000)
+```
+
+Example 5, no result, and the error lines. Each line comes from the call above it:
+
+```
+frontier()
+no unnamed called functions yet: needs a ready binary outside the runtime group.
+
+frontier(binary="nope.exe")
+error not_found: no binary 'nope.exe' in project 'proj' (have: host.exe, plug.dll, tool.exe).
+
+frontier(binary="plug.dll")
+error not_analysed: binary 'plug.dll' is analysing (62%, 41s).
+
+frontier(cursor="c_nope")
+error bad_cursor: cursor 'c_nope' is unknown or expired.
+```
+
+The first line also shows when every called function already has a name.
+
+Errors: `not_found`, `ambiguous_binary`, `no_binary`, `not_analysed`, `bad_cursor`, `unbound`, `wrong_role`.
+
+Notes: after you name a function with `rename`, it leaves the ranking. Related tools: `function`, `xrefs`, `function_map`, `overview`.

@@ -1,4 +1,4 @@
-The sets `core` and `types` hold the tools that open a binary, search it and read it. The `core` tools are the base of every dirty session. The `types` tools are planned and are not available yet.
+The sets `core` and `types` hold the tools that open a binary, search it and read it. The `core` tools are the base of every dirty session. The `types` tools show the data types of the Ghidra project.
 
 All samples on this page use placeholder values. The examples show a call as `tool(parameter=value)`. Your MCP client sends the same arguments as JSON. See [Tools-Overview](Tools-Overview) for the set model, [Output-Conventions](Output-Conventions) for the budget and cursor rules, and [Troubleshooting](Troubleshooting) for every error code.
 
@@ -1073,30 +1073,225 @@ Errors: `not_analysed`, `bad_cursor`, `not_found`.
 
 ## Set types
 
-The set `types` is part of the catalog. The tools are planned and not implemented in this version. They are not shown to the agent. A direct call returns `error not_implemented: <tool> is planned for M2 and not available yet.` Use `function view=signature` and `retype` or `struct_define` ([Tools-Annotate](Tools-Annotate)) for types until then.
+The set `types` reads the data types of the Ghidra project: the types of the program and the types that Ghidra copied in from applied type archives. Both tools only read. They do not change the project. Use `retype` and `struct_define` ([Tools-Annotate](Tools-Annotate)) to change types.
+
+Flags of both tools: none. They are not clean-safe, so a clean session gets `error wrong_role`. Both need a ready binary. Pointer types and array types are not listed or searched. Ghidra makes one for each use, and their names do not help a search.
+
+Sizes show as `0x` and a hex number. A type with a dynamic size shows `?`.
 
 ### type_inspect
 
-Planned. Shows the layout of a struct, union or enum.
+Shows the layout of one data type: a struct, union, enum, typedef, function type, pointer, array or built-in type. You give a name, a full path, or an address in the program.
 
-Set: types. Flags: none. Planned parameters (from [DESIGN.md](https://github.com/MariusAdrian88/airlock/blob/main/docs/DESIGN.md) section 6): `name` or `address`. The planned output has one line per member with offset, size, type and name.
+Set: types. Flags: none.
 
-Not available. The call returns:
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `name` | string | empty | A type name or a full path that starts with `/`. The match ignores case. A value that looks like an address (`0x...`) is read as `address`. |
+| `address` | string | empty | An address (`0x...`). The tool shows the type of the data that contains the address. |
+| `binary` | string | empty | Binary name or sha256 prefix. You can omit it when the project has one binary. |
+| `cursor` | string | empty | Continue a cut result. |
+| `budget` | integer | 0 | Token budget. |
+
+You must give `name` or `address`. If you give both, `address` wins.
+
+Output: a head line, then the body. The head line is `<path>  <kind>  size <size>`. For a struct or union it adds `  align <n>`. For data at an address it adds `  at <address>` (the start of the data). For a typedef, pointer or array it adds `  -> <target>`. The kinds are `struct`, `union`, `enum`, `typedef`, `funcdef`, `pointer`, `array`, `builtin` and `other`.
+
+The body depends on the kind:
+
+| Kind | Body |
+|---|---|
+| struct, union | One line per member: `+<offset>  <size>  <type>  <name>`, and `  ; <comment>` when the member has a comment. A bit field shows `<base type>:<bits>` as the type. Members that Ghidra has not defined (padding) are not listed. `(no members)` when there are none. The tool shows at most 4000 members. |
+| enum | One line per value, sorted by value: `NAME = <decimal> (0x<hex>)`. A negative value shows its 64-bit hex form. `(no values)` when there are none. |
+| funcdef | One line with the prototype. |
+| typedef | A second head line `-> <path>  <kind>  size <size>` for the type behind it, and the body of that type. When the target is a pointer, array, built-in type or another typedef, only the second head line shows. |
+| pointer, array, builtin, other | No body. |
+
+Example 1, a struct (real output from the open-source program `WinMTR64.exe`; the first lines):
 
 ```
-type_inspect(name="DocHeader")
-error not_implemented: type_inspect is planned for M2 and not available yet.
+type_inspect(name="IMAGE_DOS_HEADER")
 ```
+
+```
+/DOS/IMAGE_DOS_HEADER  struct  size 0x80  align 1
++0x0  0x2  char[2]  e_magic  ; Magic number
++0x2  0x2  word  e_cblp  ; Bytes of last page
++0x4  0x2  word  e_cp  ; Pages in file
++0x6  0x2  word  e_crlc  ; Relocations
++0x8  0x2  word  e_cparhdr  ; Size of header in paragraphs
+```
+
+Example 2, the same type by its full path. The result is the same as Example 1:
+
+```
+type_inspect(name="/DOS/IMAGE_DOS_HEADER")
+```
+
+Example 3, an enum (placeholder names):
+
+```
+type_inspect(name="Color")
+```
+
+```
+/demo/Color  enum  size 0x4
+RED = 0 (0x0)
+BLUE = 2 (0x2)
+```
+
+Example 4, a typedef. The second line shows the type behind it. Its members follow:
+
+```
+type_inspect(name="PPOINT")
+```
+
+```
+/demo/PPOINT  typedef  size 0x8  -> /demo/POINT
+-> /demo/POINT  struct  size 0x8  align 4
++0x0  0x4  int  x
++0x4  0x4  int  y  ; row
+```
+
+Example 5, a function type (placeholder):
+
+```
+type_inspect(name="HandlerProc")
+```
+
+```
+/demo/HandlerProc  funcdef  size 0x?
+<prototype of the function type>
+```
+
+Example 6, the type of the data at an address. The head line has the start of the data. The second call gives the same result, because a value that looks like an address is read as `address`:
+
+```
+type_inspect(address="0x00403000")
+type_inspect(name="0x00403000")
+```
+
+```
+/demo/POINT  struct  size 0x8  align 4  at 0x00403000
++0x0  0x4  int  x
++0x4  0x4  int  y  ; row
+```
+
+Example 7, a binary, a small budget and the next page:
+
+```
+type_inspect(name="IMAGE_DOS_HEADER", binary="app.exe", budget=300)
+type_inspect(cursor="c_0254")
+```
+
+Example 8, error lines. Each line comes from the call above it:
+
+```
+type_inspect()
+error bad_args: name or address is empty: a type name, a path or an address is needed.
+
+type_inspect(address="zz")
+error bad_args: 'zz' is not an address (0x... expected).
+
+type_inspect(name="poin")
+error not_found: no data type 'poin'. near names: /demo/POINT.
+
+type_inspect(name="T")
+error ambiguous: 'T' matches 2 data types: /a/T (struct), /b/T (enum).
+
+type_inspect(address="0x00403000")
+error not_found: no data is defined at 00403000.
+
+type_inspect(name="POINT", binary="nope")
+error not_found: no binary 'nope' in project 'proj' (have: host.exe, plug.dll, tool.exe).
+
+type_inspect(cursor="c_nope")
+error bad_cursor: cursor 'c_nope' is unknown or expired.
+```
+
+- The `not_found` line for a name lists up to 5 near names. The tool finds them by similar spelling and by names that contain your text. The `near names:` part is missing when there is none.
+- The `ambiguous` line lists up to 12 types, then `(+N more)`. Repeat the call with the full path of one of them.
+- The `not_found` line for an address means that the address has no defined data. Define the data first (see `retype` in [Tools-Annotate](Tools-Annotate)), or inspect the type by name.
+
+Errors: `bad_args`, `not_found`, `ambiguous`, `bad_cursor`, `not_analysed`, `no_binary`, `ambiguous_binary`, `wrong_role`, `unbound`.
+
+Notes: related tools are `type_search` (find the name or path first), `function view=signature`, `retype` and `struct_define`.
 
 ### type_search
 
-Planned. Searches data types by name.
+Searches the data types of the binary by name or path. Each result is one line with the path, the kind and the size.
 
-Set: types. Flags: none. Planned parameters: `query`, `limit=20`. The planned output lists matching data type paths.
+Set: types. Flags: none.
 
-Not available. The call returns:
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `query` | string | empty | A substring of the type name or path, without case. `*` and `?` turn it into a pattern for the name or for the whole path (`*` is any text, `?` is one character). Empty lists every type. |
+| `limit` | integer | 20 | Lines per page. The value must be at least 1. |
+| `binary` | string | empty | Binary name or sha256 prefix. You can omit it when the project has one binary. |
+| `cursor` | string | empty | Continue a cut result. |
+| `budget` | integer | 0 | Token budget. |
+
+Output: a head line `<N> data types match '<query>'`, then one line per type, sorted by path: `<path>  <kind>  <size>`. The tool keeps at most 20000 lines. If there are more matches, the head line adds `(first 20000 listed)`. A cut result ends with `… N more lines. cursor=<id>`.
+
+Example 1, a substring, first page (real output from the open-source program `WinMTR64.exe`):
 
 ```
-type_search(query="Doc")
-error not_implemented: type_search is planned for M2 and not available yet.
+type_search(query="image_", limit=8)
 ```
+
+```
+19 data types match 'image_'
+/Demangler/CMenuImages/IMAGE_STATE  enum  0x4
+/DOS/IMAGE_DOS_HEADER  struct  0x80
+/IMAGE_RESOURCE_DIRECTORY_ENTRY_DirectoryStruct  struct  0x4
+/IMAGE_RESOURCE_DIRECTORY_ENTRY_DirectoryUnion  union  0x4
+/IMAGE_RICH_HEADER  builtin  ?
+/PE/_IMAGE_RUNTIME_FUNCTION_ENTRY  struct  0xc
+/PE/IMAGE_BASE_RELOCATION  struct  0x8
+/PE/IMAGE_DATA_DIRECTORY  struct  0x8
+… 11 more lines. cursor=c_0254
+```
+
+Example 2, the next page:
+
+```
+type_search(cursor="c_0254")
+```
+
+Example 3, a pattern. This call lists the types whose name starts with `IMAGE_` and ends with `_HEADER` (placeholder output):
+
+```
+type_search(query="IMAGE_*_HEADER")
+```
+
+```
+<N> data types match 'IMAGE_*_HEADER'
+/DOS/IMAGE_DOS_HEADER  struct  0x80
+<more lines>
+```
+
+Example 4, a binary, a large page and a small budget:
+
+```
+type_search(query="point", limit=100, binary="app.exe", budget=500)
+```
+
+Example 5, no match, and the error lines. Each error line comes from the call above it:
+
+```
+type_search(query="qqq")
+no data type matches 'qqq'.
+
+type_search(query="point", limit=0)
+error bad_args: limit must be at least 1.
+
+type_search(query="point", binary="nope")
+error not_found: no binary 'nope' in project 'proj' (have: host.exe, plug.dll, tool.exe).
+
+type_search(cursor="c_nope")
+error bad_cursor: cursor 'c_nope' is unknown or expired.
+```
+
+Errors: `bad_args`, `not_found`, `bad_cursor`, `not_analysed`, `no_binary`, `ambiguous_binary`, `wrong_role`, `unbound`.
+
+Notes: use `type_inspect` with a path from the result to see the layout. A built-in type shows size `?` when Ghidra gives it no fixed size.
