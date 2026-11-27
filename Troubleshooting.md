@@ -452,7 +452,7 @@ result: error too_big: stream BigStream is over <n> MiB.
 | `spec_has_address` | The text has an address. | Name the thing by its role. |
 | `spec_has_bytes` | The text has a long run of hex bytes. | Describe the layout as fields. |
 | `spec_has_ghidra_names` | The text has a Ghidra name such as `FUN_...`. | Use the role in prose. |
-| `needs_approval` | The config key `require_spec_review` is on, so an agent cannot set a specification to `final` or publish it. | Review the specifications, then run `airlock spec-approve <project> --yes`. |
+| `needs_approval` | The config key `require_spec_review` is on, so an agent cannot set a specification to `final` or publish it. | Review the specifications, then run `airlock spec-approve <project> --yes`. Or use a client with elicitation and accept the prompt: a declined, cancelled or unanswered prompt gives this error again. |
 
 The message of a `spec_has_*` error names the line that failed. The filter checks the title and the body, and `spec_export` checks them again. Topics are lowercase path segments (`a-z0-9._-`).
 
@@ -464,6 +464,8 @@ Example: approve specifications.
 airlock spec-approve myproject
 airlock spec-approve myproject --yes
 ```
+
+Example: approve in the client. The agent calls `spec_export`. The client shows the prompt `Project myproject: approve and publish 1 specs to the clean folder?` with the check box `approve`. When the user accepts with the box checked, the export runs. When the user declines, or the client has no elicitation, the result is the `needs_approval` line again.
 
 Example for each code:
 
@@ -651,6 +653,10 @@ Run `airlock doctor --start` again after you set `jdk_dir`, and read the log tha
 | A framework table, a link or a feature looks old after an update of airlock. | The stored version of that part is older than the code. | Call `reindex` (scope `stale`). Read the progress with `index_status`. |
 | A framework table is wrong, or a decompile or link is missing. | The derived data is damaged or was built by a bug. | Call `reindex(scope="analyzers")`. |
 | The functions, strings, imports or edges of a binary look wrong or old. | The extraction tables do not match the Ghidra project. | Call `reindex(scope="all")`. Notes, specs and agent features stay. |
+| A tool call in a clean session ends with `airlock guard: blocked, <tool> reaches denied path <path>. A clean session reads only the published specs.` | The hook of the clean folder blocked the call: the command or the path names the dirty folder, the manifest, the data folder, the original program folder or `config.jsonc`. | Read the specs with `spec_read` in place of the file. If the call is wrong for a clean session, this is the intended result. See [MCP Client Setup](MCP-Client-Setup#the-claude-code-hook-airlock-guard). |
+| Every call in the clean folder ends with `airlock guard: blocked, hook input could not be checked (<error>).` | The hook fails closed: it could not read the input of Claude Code. | Check the `command` path in `clean\.claude\settings.json`. Open the dirty project, or run `project_create` again, so that airlock writes the hook with the current Python. |
+| The hook cannot start (the `command` path does not exist). | airlock was moved or reinstalled after the project was made. | Open the dirty project once, or run `project_create` again. The entry that airlock owns is replaced, not added twice. |
+| The Codex session in `clean\` can read the dirty folder. | Codex may not load a project file `.codex\config.toml`. This is not verified. | Put the same profile table in `C:\Users\<user>\.codex\config.toml`. |
 | The config change has no effect. | The client keeps the old server process. | Restart the client. |
 | `airlock config --set` says `set failed (file restored)`. | The new value made the file invalid. | Read the message, and use a valid value. The file is unchanged. |
 

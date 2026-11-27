@@ -1,10 +1,10 @@
-This page lists every `airlock` sub-command with its flags, exit codes and examples. The sub-commands are `serve`, `init`, `config`, `spec-approve`, `doctor` and `delphi-sigs`.
+This page lists every `airlock` sub-command with its flags, exit codes and examples. The sub-commands are `serve`, `init`, `config`, `spec-approve`, `guard`, `doctor` and `delphi-sigs`.
 
 ## Synopsis
 
 ```
 airlock [-h] [--version] [--config CONFIG]
-        {serve,init,config,spec-approve,doctor,delphi-sigs} ...
+        {serve,init,config,spec-approve,guard,doctor,delphi-sigs} ...
 ```
 
 | Global option | Meaning |
@@ -298,6 +298,77 @@ Example with no specification in the status `reviewed`:
 no reviewed specs to approve
 ```
 
+## `airlock guard`
+
+The hook command of a clean folder. Claude Code runs it before each tool call (a `PreToolUse` hook). `project_create` writes the hook into `clean\.claude\settings.json`, so you do not run it by hand. See [MCP Client Setup](MCP-Client-Setup#the-claude-code-hook-airlock-guard) for what it blocks and what it cannot do.
+
+```
+airlock guard [-h] [--deny-dir DENY_DIR] [--deny-file DENY_FILE]
+              [--case-sensitive]
+```
+
+| Flag | Meaning |
+|---|---|
+| `--deny-dir DENY_DIR` | A denied folder. The folder and everything below it are denied. Repeat the flag for more folders. |
+| `--deny-file DENY_FILE` | A denied file. Repeat the flag for more files. |
+| `--case-sensitive` | Compare paths with case. The default on Windows is to ignore case. |
+
+The command reads one JSON object from stdin: the hook event of Claude Code (`tool_name`, `tool_input`, `cwd`). It exits with code 0 to allow the call. It exits with code 2 to block the call, and writes one line to stderr. Claude Code shows that line to the agent. The command never exits with code 1, because Claude Code does not block on that code.
+
+Example. A Bash command that names a file in the denied `dirty` folder (paths are placeholders):
+
+```powershell
+'{"tool_name":"Bash","tool_input":{"command":"type C:\\Users\\<user>\\airlock-projects\\target\\dirty\\notes.md"},"cwd":"C:\\Users\\<user>\\airlock-projects\\target\\clean"}' |
+  airlock guard --deny-dir C:\Users\<user>\airlock-projects\target\dirty; $LASTEXITCODE
+```
+
+```
+airlock guard: blocked, Bash reaches denied path c:/users/<user>/airlock-projects/target/dirty. A clean session reads only the published specs.
+2
+```
+
+The path in the message is in the compared form: lowercase, forward slashes.
+
+Example. A relative path. The command resolves `..` against `cwd`, so `cat ../dirty/x` in the `clean` folder is blocked too:
+
+```powershell
+'{"tool_name":"Bash","tool_input":{"command":"cat ../dirty/x"},"cwd":"C:\\Users\\<user>\\airlock-projects\\target\\clean"}' |
+  airlock guard --deny-dir C:\Users\<user>\airlock-projects\target\dirty; $LASTEXITCODE
+```
+
+```
+airlock guard: blocked, Bash reaches denied path c:/users/<user>/airlock-projects/target/dirty. A clean session reads only the published specs.
+2
+```
+
+Example. A file tool on a denied file. The same line, with the tool name `Read`:
+
+```
+airlock guard: blocked, Read reaches denied path c:/users/<user>/airlock-projects/target/dirty. A clean session reads only the published specs.
+```
+
+Example. A call that is allowed (a spec file in `clean\`). There is no output and the exit code is 0:
+
+```powershell
+'{"tool_name":"Read","tool_input":{"file_path":"C:\\Users\\<user>\\airlock-projects\\target\\clean\\specs\\a.md"},"cwd":"C:\\Users\\<user>\\airlock-projects\\target\\clean"}' |
+  airlock guard --deny-dir C:\Users\<user>\airlock-projects\target\dirty; $LASTEXITCODE
+```
+
+```
+0
+```
+
+Example. The command fails closed. Input that is not JSON (or has no `tool_input` object) is blocked, with exit code 2:
+
+```powershell
+'not json' | airlock guard --deny-dir C:\x; $LASTEXITCODE
+```
+
+```
+airlock guard: blocked, hook input could not be checked (JSONDecodeError: Expecting value: line 1 column 1 (char 0)).
+2
+```
+
 ## `airlock doctor`
 
 Checks the installation. It prints one line per check.
@@ -555,7 +626,7 @@ An error that the command reports is printed as `airlock: <message>` with exit c
 |---|---|
 | 0 | Success. |
 | 1 | `init`: file exists. `config validate`: an error line. `config upgrade`: no file. `spec-approve` without `--yes`. `doctor`: a `[FAIL ]` line. `delphi-sigs`: nothing built. |
-| 2 | A config or argument error, or a missing project (`airlock: <message>`). |
+| 2 | A config or argument error, or a missing project (`airlock: <message>`). `guard`: the tool call is blocked. |
 
 Example. Read the exit code in PowerShell:
 

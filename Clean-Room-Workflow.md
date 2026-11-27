@@ -27,9 +27,9 @@ The separation has three layers:
 
 1. **Roles.** The role of a session is fixed. A clean session has only three spec tools (plus the role-aware `projects`, `project_open`, `project_info`).
 2. **A filter on the content.** `spec_write` rejects code and addresses. `spec_export` checks again.
-3. **Files and clients.** The clean folder is separate. Deny-rule files stop the file tools of a client from reading the dirty folder.
+3. **Files and clients.** The clean folder is separate. Deny-rule files stop the file tools of a client from reading the dirty folder. In Claude Code, a hook (`airlock guard`) also checks shell commands. The Codex profile is enforced by the sandbox.
 
-A single agent session that both decompiles and implements is not clean room, whatever the tooling does. The two folders make the separation visible. The deny rules are not a guarantee. The reviewer remains responsible.
+A single agent session that both decompiles and implements is not clean room, whatever the tooling does. The two folders make the separation visible. The deny rules and the hook are not a guarantee (the hook narrows Bash, it does not close it). The reviewer remains responsible.
 
 ## Roles and what each side can use
 
@@ -214,7 +214,7 @@ stateDiagram-v2
     [*] --> draft: spec_write status=draft
     draft --> draft: new version
     draft --> reviewed: spec_write status=reviewed
-    reviewed --> final: spec_write status=final, or airlock spec-approve --yes
+    reviewed --> final: spec_write status=final, airlock spec-approve --yes, or the prompt in the client
     final --> published: spec_export
     published --> withdrawn: newer version is not final, then spec_export
     withdrawn --> final: spec_write status=final, then spec_export
@@ -501,8 +501,8 @@ airlock config --set require_spec_review true
 
 With `require_spec_review` set to `true`:
 
-- `spec_write` with `status=final` returns `error needs_approval`.
-- `spec_export` returns `error needs_approval`.
+- `spec_write` with `status=final` returns `error needs_approval`, unless the user approves in the client (below).
+- `spec_export` returns `error needs_approval`, unless the user approves in the client (below).
 - The agent can still write `draft` and `reviewed` specs.
 
 ```
@@ -522,7 +522,53 @@ airlock spec-approve demo --yes          # approve and publish
 | Without `--yes` | Prints every latest spec with status `reviewed` (topic, version, title, body) and exits with code 1. It changes nothing |
 | With `--yes` | Sets those specs to `final`, writes an audit row with the profile `person`, and publishes them |
 
-Specs that fail the filter are skipped. An MCP elicitation path for approval does not exist.
+Specs that fail the filter are skipped.
+
+### Approval by the user in the client (elicitation)
+
+When the MCP client supports elicitation (a prompt that the client shows to the user), the person does not need the terminal. With `require_spec_review` on:
+
+- `spec_write` with `status=final` asks the user before it stores the spec.
+- `spec_export` asks the user before it publishes. The prompt lists the specs that are `reviewed` or `final` and not yet published at that version.
+
+The prompt shows the project, the question, and for each spec the topic, the version, the title and the first 700 characters of the text. It has one check box, `approve`. The prompt shows spec text only. It shows no provenance, no address and no note.
+
+Example. The prompt for `spec_export` (the text is a placeholder):
+
+```
+Project demo: approve and publish 2 specs to the clean folder?
+
+file-format/document/record-header v2 | Document record header
+Every record starts with a fixed 12-byte header. ...
+
+algorithm/checksum v1 | Record checksum
+The checksum is the sum of all bytes ... (2400 characters)
+
+[ ] approve  - Approve and publish these specs
+```
+
+The check box looks different in each client.
+
+The rules:
+
+- Only the answer `accept` with `approve` checked counts as a yes. `Decline`, `cancel`, an unchecked box, an error and a client without elicitation all give `error needs_approval`, as before. The same error text applies.
+- A yes has the same effect as `airlock spec-approve --yes`. For `spec_export`, the `reviewed` specs become `final` and the export publishes them. For `spec_write`, the new spec is stored as `final`.
+- The audit table gets the same row (`spec_approve`, profile `person`), and the detail ends with `via elicitation`.
+- The answer comes from the user of the client. No tool parameter can approve, so an agent cannot approve its own specs. Whether a client shows the prompt to the user, and does not answer it by itself, is the behaviour of the client.
+
+Example. The agent calls `spec_write` with `status=final`, and the user accepts the prompt:
+
+```
+spec_write(topic="file-format/document/record-header", title="Document record header", body="...", sources="...", status="final")
+spec 14 file-format/document/record-header v3 final
+```
+
+Example. The same call, and the user declines (or the client has no elicitation). Nothing is stored:
+
+```
+error needs_approval: config require_spec_review is on; the user must approve final specs with `airlock spec-approve demo`.
+```
+
 
 Examples of the output of the command (the text is the real layout; the spec text is a placeholder):
 
@@ -670,11 +716,9 @@ The folders still matter to the clients. `project_create` writes deny rules so t
 
 | Client | File in `clean\` | What it denies | Shell blocked? |
 |---|---|---|---|
-| Claude Code | `.claude\settings.json` | `permissions.deny` with `Read` and `Edit` of `//<abs>/dirty/**`, the manifest `airlock-project.jsonc`, the data folder (logs), the original program folder and `config.jsonc`. The `//` prefix means an absolute path from the file system root, with forward slashes | No. `type` and `cat` on the path still work. The rules cover Read, Grep, Glob and @-mentions |
+| Claude Code | `.claude\settings.json` | `permissions.deny` with `Read` and `Edit` of `//<abs>/dirty/**`, the manifest `airlock-project.jsonc`, the data folder (logs), the original program folder and `config.jsonc`. The `//` prefix means an absolute path from the file system root, with forward slashes. The file also has a `PreToolUse` hook that runs `airlock guard` | The deny rules: no, `type` and `cat` on the path still work. The hook: narrowed, not closed (see [The guard hook](#the-guard-hook)) |
 | OpenCode | `opencode.json` | `permission.external_directory` `{"*": "deny"}`. Blocks paths outside the launch folder, bash included | Yes, for paths outside the launch folder |
-| Codex | `.codex\config.toml` | A permission profile `airlock-clean` with five `"deny"` entries: the dirty folder (`dirty/**`), the manifest `airlock-project.jsonc`, the data folder (`/**`), the original program folder (`/**`) and the config file `config.jsonc`. The same profile gives write access to the workspace root (`":workspace_roots" = { "." = "write" }`) | Per profile |
-
-The Codex file schema is marked as not yet verified in the code (`[verify] schema` in the first comment line of the file). Check it with your Codex version.
+| Codex | `.codex\config.toml` | A permission profile `airlock-clean` with five `"deny"` entries: the dirty folder, the manifest `airlock-project.jsonc`, the data folder, the original program folder and the config file `config.jsonc`. The same profile gives read access to the file system root and write access to the workspace root | Yes. The sandbox enforces `deny` on every process it runs (see [The Codex profile](#the-codex-profile)) |
 
 The five targets are the same for Claude Code and Codex. Claude Code gets a `Read` rule and an `Edit` rule for each target. Codex gets one `"deny"` entry for each target.
 
@@ -682,12 +726,12 @@ The dirty folder gets its own `.claude\settings.json` with `Edit(//<abs>/clean/*
 
 Rules for these files:
 
-- Existing user files are never overwritten. The JSON files are merged and the user's entries win. The Codex file is skipped when it exists.
+- Existing user files are never overwritten. The JSON files are merged and the user's entries win. The Codex file is left alone, unless it still starts with the first line that airlock wrote (see [The Codex profile](#the-codex-profile)).
 - After the merge, airlock reads each JSON file back. A rule that is missing is reported as `deny rules not applied: <file>`, and not as written.
-- A dirty `project_open` writes the rules again when the read-back shows one missing.
+- A dirty `project_open` writes the rules and the hook again when the read-back shows one missing.
 - Relative `..\dirty` rules are not used, because their resolution is not confirmed in all three clients.
 
-A sample of the Claude Code file (absolute paths shortened):
+A sample of the Claude Code file (absolute paths shortened). The `hooks` part is explained in the next section:
 
 ```json
 {
@@ -703,6 +747,28 @@ A sample of the Claude Code file (absolute paths shortened):
       "Edit(//C:/Users/you/AppData/Local/airlock/**)",
       "Read(//C:/work/target/**)",
       "Edit(//C:/work/target/**)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|Read|Grep|Glob|Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:\\Users\\you\\airlock\\.venv\\Scripts\\python.exe",
+            "args": [
+              "-m", "airlock", "guard",
+              "--deny-dir", "C:\\Users\\you\\airlock-projects\\demo\\dirty",
+              "--deny-dir", "C:\\Users\\you\\AppData\\Local\\airlock",
+              "--deny-dir", "C:\\work\\target",
+              "--deny-file", "C:\\Users\\you\\airlock-projects\\demo\\airlock-project.jsonc",
+              "--deny-file", "C:\\Users\\you\\AppData\\Roaming\\airlock\\config.jsonc"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
     ]
   }
 }
@@ -720,21 +786,6 @@ The other files that `project_create` writes (output of the real code with place
 }
 ```
 
-The Codex file:
-
-```toml
-# airlock: keep the clean session out of dirty data. [verify] schema
-default_permissions = "airlock-clean"
-
-[permissions.airlock-clean.filesystem]
-":workspace_roots" = { "." = "write" }
-"C:/Users/you/airlock-projects/demo/dirty/**" = "deny"
-"C:/Users/you/airlock-projects/demo/airlock-project.jsonc" = "deny"
-"C:/Users/you/AppData/Local/airlock/**" = "deny"
-"C:/work/target/**" = "deny"
-"C:/Users/you/AppData/Roaming/airlock/config.jsonc" = "deny"
-```
-
 The file `dirty\.claude\settings.json`, which keeps the file tools of the dirty agent out of `clean\`:
 
 ```json
@@ -747,7 +798,7 @@ The file `dirty\.claude\settings.json`, which keeps the file tools of the dirty 
 }
 ```
 
-Example of the merge rule. A user file `clean\.claude\settings.json` exists with its own entries. After `project_create`, the user entries stay first, the airlock rules follow, and a second run adds nothing:
+Example of the merge rule. A user file `clean\.claude\settings.json` exists with its own entries. After `project_create`, the user entries stay first, the airlock rules follow, and a second run adds nothing (the `hooks` part is left out here):
 
 ```json
 {
@@ -764,7 +815,59 @@ Example of the merge rule. A user file `clean\.claude\settings.json` exists with
 }
 ```
 
-A user file `clean\.codex\config.toml` that exists is left as it is.
+### The guard hook
+
+The deny rules of Claude Code cover its file tools, but not a shell. The `PreToolUse` hook adds a check before each call of `Bash`, `PowerShell`, `Read`, `Grep`, `Glob`, `Edit`, `Write` and `NotebookEdit`. The hook runs `airlock guard` with the same denied paths as the deny rules. See [CLI Reference](CLI-Reference#airlock-guard) for the flags and [MCP Client Setup](MCP-Client-Setup#the-claude-code-hook-airlock-guard) for the file shape.
+
+What the hook blocks:
+
+- A Bash or PowerShell command that names a denied path. The check handles Windows paths in any slash style and any case, relative paths and `..` (resolved against the folder of the session), the Git Bash forms `/d/...` and `/mnt/d/...`, `\\?\` prefixes, UNC admin shares, 8.3 short names, wildcards that can match a denied path and the PowerShell form `-Path:..\x`.
+- A `Read`, `Edit`, `Write` or `NotebookEdit` call whose path is in a denied folder or is a denied file.
+- A `Grep` or `Glob` call on such a path, or on a parent folder of a denied path.
+
+Example. The clean agent tries to read the dirty folder with a shell command, and then with a file tool. Both calls are blocked, and the agent sees the line on stderr:
+
+```
+> type ..\dirty\notes.md
+airlock guard: blocked, Bash reaches denied path c:/users/you/airlock-projects/demo/dirty. A clean session reads only the published specs.
+
+> Read C:\Users\you\airlock-projects\demo\dirty\notes.md
+airlock guard: blocked, Read reaches denied path c:/users/you/airlock-projects/demo/dirty. A clean session reads only the published specs.
+```
+
+Example. Calls that the hook allows: a read of `specs\file-format\header.md` in `clean\`, or the command `dir specs`. The hook prints nothing and the tool runs.
+
+Rules of the hook:
+
+- **It fails closed.** Input that is not JSON, an event with no `tool_input`, or an internal error blocks the call (exit code 2). The hook never exits with code 1, because Claude Code does not block on that code.
+- **The merge replaces in place.** Your own hooks stay. The entry that airlock owns (`-m airlock guard` in `args`) is replaced, so a reinstall leaves one entry. A dirty `project_open` writes the entry again when the file differs.
+- **It narrows Bash. It does not close it.** The hook reads the command text. A path that the command builds at run time passes, for example `p='di'+'rty'; cat ../$p/notes.md`, or an environment variable, or a script that the agent wrote earlier. The hook helps a clean agent that behaves. A real boundary is a separate OS user or sandbox (the Codex profile is one), or a clean session in a folder tree that does not contain `dirty\`.
+
+### The Codex profile
+
+The file follows the config reference of Codex. `default_permissions` names the profile. In `[permissions.airlock-clean.filesystem]`, each key is a path or a special token, and the value is `read`, `write` or `deny`. The key `":root" = "read"` is required, because the elevated Windows sandbox does not start without it. The key `":workspace_roots"` takes a table of sub-paths. The denied paths are plain absolute directory or file keys with forward slashes (no `/**`).
+
+The Codex file:
+
+```toml
+# airlock: keep the clean session out of dirty data. Rewritten by airlock until you remove this line.
+default_permissions = "airlock-clean"
+
+[permissions.airlock-clean.filesystem]
+":root" = "read"
+":workspace_roots" = { "." = "write" }
+"C:/Users/you/airlock-projects/demo/dirty" = "deny"
+"C:/Users/you/airlock-projects/demo/airlock-project.jsonc" = "deny"
+"C:/Users/you/AppData/Local/airlock" = "deny"
+"C:/work/target" = "deny"
+"C:/Users/you/AppData/Roaming/airlock/config.jsonc" = "deny"
+```
+
+- **Checked with `codex sandbox`** (Codex CLI 0.172.0, Windows). A shell read of a denied folder or file fails with `access denied`, and the workspace stays writable. The sandbox enforces `deny` on every process that it runs, so the profile covers shell commands too.
+- **The first line is a marker.** airlock writes the file when it is missing, or when it still starts with the first line above. In that case each `project_create` writes it again. A file without that line is never changed. Remove the line to keep your own edits.
+- **Not verified:** that Codex loads a project file `clean\.codex\config.toml` in a real session. `codex sandbox` ignores that file. If Codex does not read it, put the same table in `C:\Users\<user>\.codex\config.toml`.
+
+Example. You add the path `"C:/work/notes" = "deny"` and delete the first line of the file. The next `project_create` leaves the file as it is. If you keep the first line, the next `project_create` writes the file again and the added path is lost.
 
 ## The audit trail
 
@@ -775,8 +878,9 @@ The table `audit` is append-only. Each row has the time, the profile (the role o
 | `spec_write` | One row. Result kind `ok` or `unchanged` |
 | `spec_export` | One row for each published spec (`published`), and one summary row |
 | `airlock spec-approve --yes` | One row for each approved spec, with profile `person` |
+| An accepted prompt in the client | The same row (`spec_approve`, profile `person`). The detail ends with `via elicitation` |
 
-Example. The `audit` rows after four `spec_write` calls (one unchanged), one `spec_export` and one `spec-approve --yes` (rows 1 to 6 are real rows of a test project; row 7 shows the layout of an approval row, which has the profile `person`):
+Example. The `audit` rows after four `spec_write` calls (one unchanged), one `spec_export` and one `spec-approve --yes` (rows 1 to 6 are real rows of a test project; rows 7 and 8 show the layout of an approval row, which has the profile `person`: row 7 is from the CLI, row 8 from a prompt in the client):
 
 ```sql
 SELECT id, profile, tool, result_kind, detail FROM audit ORDER BY id;
@@ -791,6 +895,7 @@ SELECT id, profile, tool, result_kind, detail FROM audit ORDER BY id;
 | 5 | dirty | spec_export | published | fmt/a v1 |
 | 6 | dirty | spec_export | ok | published 1 withdrawn 0 skipped 1 |
 | 7 | person | spec_approve | approved | file-format/document/record-header v2 |
+| 8 | person | spec_approve | approved | file-format/document/record-header v3 via elicitation |
 
 Clean sessions never open the index, so their reads are not logged there. Audit of all tool calls is a stated goal of the design. The current code writes spec writes, publishes and approvals.
 

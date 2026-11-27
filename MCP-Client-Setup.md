@@ -1,4 +1,4 @@
-This page shows how to register `airlock serve` with an MCP client. It covers Claude Code and OpenCode, the `--profile` option, the deny rules that airlock writes for other clients, and how to check the connection.
+This page shows how to register `airlock serve` with an MCP client. It covers Claude Code and OpenCode, the `--profile` option, the deny rules, the guard hook and the Codex profile that airlock writes for the clean folder, and how to check the connection.
 
 airlock is an MCP server that talks over stdio. The client starts the command `airlock serve` and sends MCP messages to it. One registration is enough for all projects.
 
@@ -198,13 +198,13 @@ For this and the other session errors, see [Sessions and Projects](Sessions-and-
 
 | Client | File in `clean\` | What it denies |
 |---|---|---|
-| Claude Code | `.claude\settings.json` | `Read` and `Edit` of the `dirty\` folder, the project manifest, the data folder (logs), the original program folder and `config.jsonc`. |
+| Claude Code | `.claude\settings.json` | `Read` and `Edit` of the `dirty\` folder, the project manifest, the data folder (logs), the original program folder and `config.jsonc`. It also has a `PreToolUse` hook that runs `airlock guard` (see [below](#the-claude-code-hook-airlock-guard)). |
 | OpenCode | `opencode.json` | `permission.external_directory` set to `{"*": "deny"}`: paths outside the launch folder. |
-| Codex | `.codex\config.toml` | A permission profile `airlock-clean` that denies the same paths as Claude Code: the `dirty\` folder, the project manifest, the data folder (logs), the original program folder and `config.jsonc`. It also gives write access to the workspace folder. The exact schema is marked as not yet verified in the design document. |
+| Codex | `.codex\config.toml` | A permission profile `airlock-clean` that denies the same paths as Claude Code: the `dirty\` folder, the project manifest, the data folder (logs), the original program folder and `config.jsonc`. The sandbox of Codex enforces the profile, so it also covers shell commands. See [below](#the-codex-profile). |
 
 The `dirty\` folder gets `.claude\settings.json` with an `Edit` deny rule for the `clean\` folder. The dirty agent then cannot write text into `clean\` past the specification filter.
 
-Example. `clean\.claude\settings.json` (paths are placeholders):
+Example. `clean\.claude\settings.json` as `project_create` writes it (paths are placeholders; the `hooks` part is explained in the next section):
 
 ```json
 {
@@ -221,6 +221,28 @@ Example. `clean\.claude\settings.json` (paths are placeholders):
       "Read(//D:/work/target/**)",
       "Edit(//D:/work/target/**)"
     ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|Read|Grep|Glob|Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:\\Users\\<user>\\airlock\\.venv\\Scripts\\python.exe",
+            "args": [
+              "-m", "airlock", "guard",
+              "--deny-dir", "C:\\Users\\<user>\\airlock-projects\\target\\dirty",
+              "--deny-dir", "C:\\Users\\<user>\\AppData\\Local\\airlock",
+              "--deny-dir", "D:\\work\\target",
+              "--deny-file", "C:\\Users\\<user>\\airlock-projects\\target\\airlock-project.jsonc",
+              "--deny-file", "C:\\Users\\<user>\\AppData\\Roaming\\airlock\\config.jsonc"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
+    ]
   }
 }
 ```
@@ -231,29 +253,13 @@ Example. `clean\opencode.json`:
 { "permission": { "external_directory": { "*": "deny" } } }
 ```
 
-Example. `clean\.codex\config.toml`:
-
-```toml
-default_permissions = "airlock-clean"
-
-[permissions.airlock-clean.filesystem]
-":workspace_roots" = { "." = "write" }
-"C:/Users/<user>/airlock-projects/target/dirty/**" = "deny"
-"C:/Users/<user>/airlock-projects/target/airlock-project.jsonc" = "deny"
-"C:/Users/<user>/AppData/Local/airlock/**" = "deny"
-"D:/work/target/**" = "deny"
-"C:/Users/<user>/AppData/Roaming/airlock/config.jsonc" = "deny"
-```
-
-The file also has a first comment line that says the schema is not verified.
-
 Example. `dirty\.claude\settings.json`:
 
 ```json
 { "permissions": { "deny": ["Edit(//C:/Users/<user>/airlock-projects/target/clean/**)"] } }
 ```
 
-- Existing files are merged. Your own entries win. An existing Codex TOML file is not changed.
+- Existing files are merged. Your own entries win. Your own hooks stay (see the merge rule below).
 - After the merge, airlock reads each JSON file back. If a rule is missing, `project_create` reports `deny rules not applied: <file>` in place of the file name:
 
   ```
@@ -261,7 +267,79 @@ Example. `dirty\.claude\settings.json`:
   ```
 
   In the normal case the output of `project_create` has the line `deny rules for the clean folder written in C:\Users\<user>\airlock-projects\target\clean`.
-- The rules cover the file tools of the client. A shell command such as `type` on the path can still work in Claude Code. The deny rules are not a guarantee. The separation of two sessions is what matters.
+- The deny rules cover the file tools of the client. A shell command such as `type` on the path can still work in Claude Code. The hook and the Codex profile narrow this, as the next sections show. None of these is a guarantee. The separation of two sessions is what matters.
+
+### The Claude Code hook: airlock guard
+
+Claude Code runs the hook before each tool call that matches `matcher`. The hook starts `airlock guard` with the same denied paths as the deny rules. The command is the Python of the install that made the project, started with `args` (no shell quoting). The command reads the hook event from stdin. It blocks the call with exit code 2 and one line on stderr, which Claude Code shows to the agent. Each call costs about 0.13 s. For the flags and more examples, see [CLI Reference](CLI-Reference#airlock-guard).
+
+What the hook blocks:
+
+| Tool | Blocked when |
+|---|---|
+| `Bash`, `PowerShell` | The command text names a denied path. |
+| `Read`, `Edit`, `Write`, `NotebookEdit` | The path lies in a denied folder, or is a denied file. |
+| `Grep`, `Glob` | The path lies in a denied folder, is a denied file, or is a parent of one. |
+
+The command text is checked in all these forms of one path:
+
+| Form | Example |
+|---|---|
+| Windows path, any slash, any case | `type C:\Users\<user>\airlock-projects\target\DIRTY\a.c` |
+| Relative path or `..`, resolved against the `cwd` of the hook | `cat ../dirty/a.c` |
+| Git Bash and WSL forms | `cat /c/Users/<user>/airlock-projects/target/dirty/a.c` or `/mnt/c/...` |
+| Long-path and UNC forms | `type \\?\C:\Users\<user>\...\dirty\a.c` or `\\localhost\c$\Users\<user>\...` |
+| 8.3 short names, when the path exists | `type C:\Users\<user>\AIRLOC~1\target\dirty\a.c` |
+| A wildcard that can match a denied path | `type ..\*\a.c` |
+| The `-Path:` form of PowerShell | `Get-Content -Path:..\dirty\a.c` |
+
+Example. The agent runs a command that names the dirty folder. The tool call does not run, and the agent sees this line:
+
+```
+airlock guard: blocked, Bash reaches denied path c:/users/<user>/airlock-projects/target/dirty. A clean session reads only the published specs.
+```
+
+Example. A read of a spec file in `clean\` passes. The hook prints nothing and exits with code 0.
+
+Rules of the hook:
+
+- **Fails closed.** Input that is not JSON, an event with no `tool_input`, or an internal error blocks the call (exit code 2). The hook never exits with code 1, because Claude Code does not block on that code.
+- **Merge.** The hook entry is merged into your own `hooks.PreToolUse` list. Your hooks stay. The entry that airlock owns (the one with `-m airlock guard` in `args`) is replaced in place, so a reinstall that changes the Python path leaves one entry, not two. A dirty `project_open` writes the entry again when the file on disk differs from the expected one.
+- **Limits.** The hook reads the command text. It narrows what a Bash command can reach. It does not close Bash. A path that the command builds at run time passes, for example `p='di'+'rty'; cat ../$p/a.c`, an environment variable, or a script that the agent wrote earlier. A separate OS user, or a clean session in a folder tree that does not contain `dirty\`, is a real boundary.
+
+Example. Your file `clean\.claude\settings.json` has a hook of your own before `project_create`:
+
+```json
+{ "hooks": { "PreToolUse": [ { "matcher": "Bash", "hooks": [ { "type": "command", "command": "my-check.cmd" } ] } ] } }
+```
+
+After `project_create`, the list has your entry first and the airlock entry second. After a reinstall and a second `project_create`, the list still has two entries: yours, and the airlock entry with the new Python path.
+
+### The Codex profile
+
+The file follows the Codex config reference: `default_permissions` names the profile, and `[permissions.airlock-clean.filesystem]` gives `read`, `write` or `deny` for each path. The key `":root" = "read"` is required. Without it the elevated Windows sandbox does not start. The key `":workspace_roots"` gives write access to the workspace folder. The denied paths are plain absolute directory or file keys, with forward slashes.
+
+Example. `clean\.codex\config.toml`:
+
+```toml
+# airlock: keep the clean session out of dirty data. Rewritten by airlock until you remove this line.
+default_permissions = "airlock-clean"
+
+[permissions.airlock-clean.filesystem]
+":root" = "read"
+":workspace_roots" = { "." = "write" }
+"C:/Users/<user>/airlock-projects/target/dirty" = "deny"
+"C:/Users/<user>/airlock-projects/target/airlock-project.jsonc" = "deny"
+"C:/Users/<user>/AppData/Local/airlock" = "deny"
+"D:/work/target" = "deny"
+"C:/Users/<user>/AppData/Roaming/airlock/config.jsonc" = "deny"
+```
+
+- The sandbox enforces `deny` on every process that Codex starts. A shell read of a denied folder or file fails with `access denied`, and the workspace stays writable. airlock checked this with `codex sandbox` (Codex CLI 0.172.0 on Windows).
+- **The first line.** airlock writes the file when it does not exist, or when it still starts with the first line above. A file that has that line is rewritten at each `project_create`. Remove the line (or write your own file) to keep your changes. A file without that line is never changed.
+- **Not verified.** That Codex loads a project file `clean\.codex\config.toml` in a real session. `codex sandbox` ignores the project file, so the check used the same table on the command line. If Codex does not read the project file, put the same table in your profile file `C:\Users\<user>\.codex\config.toml`.
+
+Example. Keep your own profile. You delete the first line of `clean\.codex\config.toml` and add a path. The next `project_create` leaves the file as it is.
 
 ## Check the connection
 

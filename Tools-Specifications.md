@@ -365,7 +365,7 @@ spec 11 x/final v1 final
 | `spec_has_code`, `spec_has_ghidra_names`, `spec_has_bytes`, `spec_has_address` | The filter rejected the title or the body. |
 | `sources_required` | `sources` is empty. |
 | `bad_source` | An item names no single binary or no known function. The error lists the accepted forms. |
-| `needs_approval` | `status` is `final`, and the config key `require_spec_review` is on. See [Status and approval](#status-and-approval). |
+| `needs_approval` | `status` is `final`, the config key `require_spec_review` is on, and the user did not approve in the client (declined, cancelled, or no elicitation). See [Status and approval](#status-and-approval). |
 
 See [Troubleshooting](Troubleshooting). Each error with the argument that causes it (the other arguments are valid):
 
@@ -757,7 +757,7 @@ Example 5: the `format` parameter. `md` is the only value. The tool changes uppe
 spec_export(format="md")
 ```
 
-Errors: `bad_format`, `needs_approval` (the config key `require_spec_review` is on; a person must run `airlock spec-approve`), `unbound`. See [Troubleshooting](Troubleshooting).
+Errors: `bad_format`, `needs_approval` (the config key `require_spec_review` is on; the user must approve in the client, or a person must run `airlock spec-approve`), `unbound`. See [Troubleshooting](Troubleshooting).
 
 ```
 spec_export(format="html")
@@ -790,7 +790,41 @@ Rules:
 - Each topic has versions. The latest version counts. An older version stays in the index.
 - `spec_list` and `spec_export` use the latest version of each topic.
 - By default (`require_spec_review` is false) an agent can set `final` itself, and `spec_export` publishes it.
-- If the config key `require_spec_review` is true, an agent cannot set `final` with `spec_write`, and `spec_export` is refused. Both return `error needs_approval`. A person approves the pages with the CLI.
+- If the config key `require_spec_review` is true, an agent cannot set `final` with `spec_write`, and `spec_export` is refused. Both return `error needs_approval`, unless the user approves in the client (see [Approval in the client](#approval-in-the-client-elicitation)). A person can also approve the pages with the CLI.
+
+### Approval in the client (elicitation)
+
+If the MCP client supports elicitation, `spec_write` with `status="final"` and `spec_export` ask the user in the client in place of returning the error at once. The prompt shows the project, the question, and for each spec the topic, the version, the title and the first 700 characters of the text (no provenance, no address, no note). It has one `approve` check box. See [Clean-Room Workflow](Clean-Room-Workflow#approval-by-the-user-in-the-client-elicitation) for the full prompt.
+
+| Answer of the user | Result |
+|---|---|
+| Accept with `approve` checked | `spec_write` stores the spec as `final`. `spec_export` sets the `reviewed` specs to `final` and publishes them. The audit table gets a row `spec_approve` (profile `person`, detail ends with `via elicitation`). |
+| Accept with the box not checked, decline, or cancel | `error needs_approval` |
+| The client has no elicitation, or the request fails | `error needs_approval` |
+
+The answer comes from the user of the client. No parameter of a tool can approve, so an agent cannot approve its own specs.
+
+Example. `spec_write` with `status="final"` when the user accepts:
+
+```
+spec_write(topic="a/b", title="t", body="Text.", sources="observation", status="final")
+```
+
+```
+spec 3 a/b v1 final
+```
+
+Example. `spec_export` when the user accepts. The prompt asks `Project proj: approve and publish 1 specs to the clean folder?`, and the export publishes:
+
+```
+spec_export()
+```
+
+Example. The user declines, or the client has no elicitation:
+
+```
+error needs_approval: config require_spec_review is on; the user must approve final specs with `airlock spec-approve proj`.
+```
 
 ### airlock spec-approve
 
@@ -862,7 +896,7 @@ airlock: no project 'missing-project'
 
 If the config file cannot be loaded, the line is `airlock: <config error>`.
 
-The status flow with `require_spec_review` on: the agent writes with `status="reviewed"`, the person runs the command, and the page becomes `final` and is published. The agent writes with `status="final"` and gets `error needs_approval` (see [spec_write errors](#errors)).
+The status flow with `require_spec_review` on: the agent writes with `status="reviewed"`, the person runs the command, and the page becomes `final` and is published. The agent writes with `status="final"`, and gets `error needs_approval` when the user does not approve in the client (see [spec_write errors](#errors)).
 
 ## Export format and target folder
 

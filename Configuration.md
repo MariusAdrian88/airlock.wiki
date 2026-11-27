@@ -278,7 +278,7 @@ mirror_notes_to_ghidra = false
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `allow_writes` | bool | `true` | `false` hides every tool that changes the Ghidra project (the `annotate` set). A clean session never has write tools. |
-| `require_spec_review` | bool | `false` | `true` means an agent cannot set a spec to `final` or publish specs. A person approves them with `airlock spec-approve <project>`. |
+| `require_spec_review` | bool | `false` | `true` means an agent cannot set a spec to `final` or publish specs by itself. The user approves in the client (a prompt, when the client supports elicitation), or a person runs `airlock spec-approve <project>`. |
 | `disabled_sets` | list of names | `["delphi", "dotnet"]` | Sets of tools to hide. |
 | `disabled_tools` | list of names | `["patch_bytes"]` | Tools to hide. |
 
@@ -392,7 +392,7 @@ The startup log line of a hidden tool is `'rename' hidden: allow_writes is off`.
 
 ## Spec review: `require_spec_review`
 
-With `require_spec_review` set to `true`, `spec_write` with `status=final` and `spec_export` return `error needs_approval`. A person reads the specs and approves them. The error and the approval:
+With `require_spec_review` set to `true`, `spec_write` with `status=final` and `spec_export` return `error needs_approval`. A person reads the specs and approves them, in one of two ways. The error without an approval:
 
 ```
 error needs_approval: config require_spec_review is on; the user must approve final specs with `airlock spec-approve myproject`.
@@ -406,7 +406,11 @@ airlock spec-approve myproject --yes
 approved 1; published 1 specs to <projects_root>\myproject\clean\specs
 ```
 
-See [CLI Reference](CLI-Reference#airlock-spec-approve) and [Clean-Room Workflow](Clean-Room-Workflow).
+Way 1 is the command above. Way 2 needs a client with elicitation: the tool asks the user in the client. The user accepts the prompt with `approve` checked. Then `spec_write` with `status=final` stores the spec, and `spec_export` publishes the reviewed specs. A decline, a cancel, or a client without elicitation gives the error above. No tool parameter can approve.
+
+Example. The user accepts the prompt of `spec_export`. The audit table gets a row with profile `person`, tool `spec_approve`, and the detail `file-format/header v2 via elicitation`.
+
+See [CLI Reference](CLI-Reference#airlock-spec-approve) and [Clean-Room Workflow](Clean-Room-Workflow#approval-by-the-user-in-the-client-elicitation).
 
 ## Budgets
 

@@ -351,7 +351,7 @@ These steps run in this order. Each step is an extra: a failure writes a warning
 | Step (`index_status` text) | What happens |
 |---|---|
 | `tables` | The estimate model is refined from the measured time. For a mixed-mode .NET binary the metadata is read and bound to native methods. Export ordinals are fixed. PE resources are parsed (dialogs, menus, string tables, version info). The framework analyzers run (see below) |
-| `functions d/n` | Entry points that Ghidra did not find are created as functions: MFC handlers, vtable targets, Delphi published methods and event handlers. The count shows `functions 1200/3769` |
+| `functions d/n` | Entry points that Ghidra did not find are created as functions: MFC handlers, vtable targets, Delphi published methods and event handlers. The count shows `functions 1200/3769`. Direct call targets in no function are created too, in up to 5 rounds (see [below](#the-fix-up-pass-for-missing-functions-functions-dn)) |
 | `Qt dispatch` | Qt method addresses and imported parent classes are resolved |
 | `links` | Cross-binary edges are built: an import slot or thunk to the exporting function in another binary. Dynamic links (`LoadLibrary` and `GetProcAddress`) are added. The Ghidra external paths of earlier programs that import this binary are set |
 | `features` | The feature index is derived and `PROJECT.md` of both sides is rewritten (on a background thread, merged for many binaries) |
@@ -407,6 +407,31 @@ SELECT name, vtable_addr, bases FROM rtti_class ORDER BY name LIMIT 2;
 | CMainFrame | 4784256 | CFrameWnd |
 
 Some analyzers change names in the index. A function that an analyzer names has `name_state = recovered`.
+
+### The fix-up pass for missing functions (`functions d/n`)
+
+The step `functions d/n` creates functions where Ghidra made none. A direct call that goes to an address in no function is also a candidate. The step works in rounds:
+
+1. **Round 1.** It sends all candidates to Ghidra in chunks of 500 addresses. Each chunk is one transaction and one save. The status line shows `functions d/n` for this round.
+2. **The read-back.** When round 1 created functions, airlock reads the functions and the edges of the binary again from the Ghidra project, and builds the links again.
+3. **More rounds.** The new functions call other routines that have no function yet. airlock looks for direct call targets in no function that no earlier round tried. It sends only these addresses. After each round that created functions, it reads the binary again. It does at most 4 more rounds (`MAX_ROUNDS` = 4).
+4. **The end.** The step stops when a round creates no function, when no new call target is left, or after round 5 (the first round and 4 more). It then stores the summed counts and the version of the pass (`fnfix_version`, now 7).
+
+One target in the tests had 97 call targets in no function after one round. After the rounds, 6 were left. The log line of the step sums all rounds (the numbers are a placeholder):
+
+```
+2026-11-05 09:12:09,481 INFO missing functions of engine.dll: 412 of 530 created, 3 failed (38s)
+```
+
+`requested` is the sum of the addresses of all rounds. An address is never sent twice, so a call target that Ghidra cannot turn into a function (a `failed` or `skipped` address) does not start a new round.
+
+The version 7 of the pass is new. A binary that was indexed with a lower version (6 and below) runs the pass again, with the rounds, at the next staleness check (see [Staleness and resume](#staleness-and-resume)). You can start it by hand with the tool `reindex`:
+
+```
+reindex(scope="stale")
+```
+
+The scope `stale` runs the missing-function step for each ready binary whose stored `fnfix_version` is lower than the code. The status of the run shows `functions d/n` again. See [Storage and Index](Storage-and-Index) for the key `fnfix_version:<id>`.
 
 ## .NET assemblies
 
