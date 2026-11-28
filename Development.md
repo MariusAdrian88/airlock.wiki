@@ -34,6 +34,8 @@ pytest -q
 
 The unit tests need no Ghidra. They use synthetic byte images and a fake worker. The setting `addopts = "-n auto --maxprocesses=8"` in `pyproject.toml` runs them in parallel with `pytest-xdist`, with at most 8 workers. To run in one process, add `-n 0`.
 
+No test writes to your real Codex config. A session fixture in `tests/conftest.py` sets `CODEX_HOME` to a folder that does not exist, before all other fixtures, so airlock writes no Codex trust entry. A test that needs a Codex config sets its own `CODEX_HOME` with `monkeypatch`, as `tests/test_codex_trust.py` does.
+
 Run only the files of the module that you changed:
 
 ```powershell
