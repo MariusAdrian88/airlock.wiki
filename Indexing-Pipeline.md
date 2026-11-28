@@ -128,7 +128,7 @@ An IL-only .NET assembly counts as about 1 second.
 3. **Scan.** The tool runs the scan. A folder without a PE file returns `error no_binaries`.
 4. **No option yet.** When `option` is empty, the tool returns the scan table and one line, for example `option=A..D picks the files (recommended B); add= and remove= take comma lists`. Nothing is created.
 5. **Selection.** The option gives a file list. `add=` adds files by path or unique file name. `remove=` removes files. An unknown option returns `error bad_option`. An unknown file returns `error bad_file`.
-6. **Folders.** The tool writes the project folders, copies each selected file into `.airlock\artifacts\` by SHA-256 and writes the manifest.
+6. **Folders.** The tool builds the project in a temporary folder `.airlock-create-*` next to the project folders. It copies each selected file into `.airlock\artifacts\` under the SHA-256 of the copied bytes, and writes the manifest. Then it renames the temporary folder to the project name. If a copy fails, the tool returns `error create_failed` and leaves no project folder, so a second call with the same name works. A temporary folder older than 1 hour is left over from a crash, and the next `project_create` removes it.
 7. **Deny rules.** The tool writes the deny-rule files in `clean\` (see [Clean-Room Workflow](Clean-Room-Workflow#deny-rule-files)).
 8. **Queue.** The tool puts every selected PE file in the queue.
 9. **Bind.** The session becomes a dirty session for the new project.
@@ -236,7 +236,7 @@ The queue runs on a background thread of the server. It never blocks the MCP cal
 | `finishing` | The work after extraction: framework tables, missing functions, links, features, map |
 | `ready` | All index work is done |
 | `error` | The step failed. The error text is stored and shown by `index_status` |
-| `interrupted` | Shown when the server stopped while the binary was in a state before `ready`. It is queued again at the next open |
+| `interrupted` | Shown when the server stopped while the binary was in a state before `ready`. It is queued again at the next open. If another airlock server process works on the binary now, `index_status` shows its status with the detail `owned by another server`, and this server does not queue it |
 
 Tools work during `finishing`. They can see partial links or functions. A project counts a binary as ready only at `ready`.
 

@@ -276,7 +276,7 @@ A good call returns one line with the id, the topic, the version and the status:
 spec 1 file-format/document/record-header v1 final
 ```
 
-A second call with the same text returns `spec 1 file-format/document/record-header v1 final unchanged: the text is the same as the latest version.` A changed text makes version 2.
+A second call with the same text and sources returns `spec 1 file-format/document/record-header v1 final unchanged: text, status and sources match the latest version.` A changed text makes version 2.
 
 ```
 spec_write(

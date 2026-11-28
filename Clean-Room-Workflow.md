@@ -260,10 +260,10 @@ spec_write(topic="a/b", ..., status="final")           # final again, then spec_
 
 A spec has these rules:
 
-- **Versions are immutable rows.** A rewrite with different text or status creates a new row with the next version number. A rewrite with the same title, body and status returns `unchanged` and creates nothing:
+- **Versions are immutable rows.** A rewrite with different text or status creates a new row with the next version number. A rewrite with the same title, body, status and sources returns `unchanged` and creates nothing. A change of the sources alone creates a new version:
 
 ```
-spec 3 file-format/document/record-header v2 final unchanged: the text is the same as the latest version.
+spec 3 file-format/document/record-header v2 final unchanged: text, status and sources match the latest version.
 ```
 
 - **Re-extraction never drops specs.** Specs, provenance and the audit log are agent data.
@@ -621,7 +621,7 @@ The person reads the printed text. This is the human review step of the clean-ro
 3. airlock writes `specs.json` and `audit-summary.md`.
 4. Topics under the prefix that are no longer final are withdrawn. The file and the entry are removed, and empty folders are removed. airlock removes only regular files inside `clean\specs`. It does not follow a link out of the folder, and it never removes `specs.json` or `audit-summary.md`.
 
-If a folder in `clean\specs` has the name `specs.json` or `audit-summary.md`, airlock cannot write the generated file. The export writes nothing and returns `error publish_conflict`. Move or rename the folder, then export again.
+If a folder in `clean\specs` has the name `specs.json` or `audit-summary.md`, airlock cannot write the generated file. The export writes nothing and returns `error publish_conflict`. The same error comes when `specs.json` cannot be read or is not a valid index, when 2 specs need the same file, or when a spec file must also be a folder for another spec. In each case airlock checks all target paths before it writes the first file. Move or rename the folder, then export again.
 5. Every write is atomic (temporary file, then replace).
 
 A published file has a front matter:

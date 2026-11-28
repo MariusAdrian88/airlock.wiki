@@ -272,11 +272,11 @@ spec 3 protocol/session/handshake v1 draft (stored as observation: "Seen in the 
 
 #### Output
 
-Success: one line with the spec id, the topic, the version and the status. If the rewrite has the same title, body and status as the latest version, no new version is made and the line says `unchanged`. If a prose source was stored, the line adds `(stored as observation: "...")`.
+Success: one line with the spec id, the topic, the version and the status. If the rewrite has the same title, body, status and sources as the latest version, no new version is made and the line says `unchanged`. A change of the sources alone makes a new version. If a prose source was stored, the line adds `(stored as observation: "...")`.
 
 ```
 spec 14 file-format/document/record-header v1 draft
-spec 14 file-format/document/record-header v1 draft unchanged: the text is the same as the latest version.
+spec 14 file-format/document/record-header v1 draft unchanged: text, status and sources match the latest version.
 ```
 
 #### Example 1: first draft with a function source
@@ -326,10 +326,10 @@ spec 16 protocol/session/handshake v1 draft (stored as observation: "Seen in the
 
 #### Example 4: the same text again
 
-A write with the same title, body and status as the latest version makes no new version.
+A write with the same title, body, status and sources as the latest version makes no new version.
 
 ```
-spec 14 file-format/document/record-header v1 draft unchanged: the text is the same as the latest version.
+spec 14 file-format/document/record-header v1 draft unchanged: text, status and sources match the latest version.
 ```
 
 #### Example 5: a rejected write
@@ -767,7 +767,7 @@ spec_export(format="md")
 
 With `require_spec_review` on, the export publishes only the specs that the user approved in the prompt. A spec that changed during the prompt is counted as `N not eligible for this approval and left out`.
 
-Errors: `bad_format`, `needs_approval` (the config key `require_spec_review` is on; the user must approve in the client, or a person must run `airlock spec-approve`), `publish_conflict` (a folder in `clean\specs` has the name `specs.json` or `audit-summary.md`; the export writes nothing), `unbound`. See [Troubleshooting](Troubleshooting).
+Errors: `bad_format`, `needs_approval` (the config key `require_spec_review` is on; the user must approve in the client, or a person must run `airlock spec-approve`), `publish_conflict` (a target path in `clean\specs` is blocked, or `specs.json` cannot be read or is not valid; the export writes nothing), `unbound`. See [Troubleshooting](Troubleshooting).
 
 ```
 spec_export(format="html")
