@@ -35,6 +35,8 @@ Quick start for any problem:
 |---|---|---|
 | `unbound` | The session has no project. | Call `projects`, then `project_open` with a name and a role. |
 | `bad_role` | The role is not `dirty` or `clean`. | Use `dirty` or `clean`. |
+| `need_role` | `project_open` got no role, and the client folder does not belong to the named project. | Give `role="dirty"` or `role="clean"`. |
+| `wrong_folder` | `project_open` asked for a dirty session from a client that runs in a clean folder. | Start the dirty client outside the clean folders, for example in `<projects_root>\<name>`. |
 | `role_locked` | The session has a role already. The role cannot change in a session. A session that showed paths or file names of the analysed program also cannot become clean. | Start a new session for the other role. |
 | `wrong_role` | The tool is not allowed for this role or this server profile. A clean session has no code tools. The server was started with another `--profile`. | Use a dirty session, or use a spec tool. Register a server with the other profile. |
 | `writes_disabled` | `allow_writes` is off. | Run `airlock config --set allow_writes true` and restart the client. |
@@ -88,7 +90,7 @@ Fix: register a second server with `--profile clean`. See [MCP Client Setup](MCP
 
 | Code | Cause | Fix |
 |---|---|---|
-| `need_name` | `project_create` got no name. | Ask the user for a project name. |
+| `need_name` | `project_create` got no name, or `project_open` got no name and the client folder is in no project folder. | Ask the user for a project name. The `project_open` error lists the projects. |
 | `exists` | A project or a variable with this name exists already. | Use another name, or open the project. |
 | `no_project` | The named project does not exist. | Call `projects` and use a name from the list. |
 | `ambiguous_project` | Several projects exist and the call named none. | Name the project. |

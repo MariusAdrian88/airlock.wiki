@@ -352,6 +352,8 @@ If a spec is not `final`, the line adds `, 1 not final and left out`.
 claude mcp add airlock-clean -- C:\path\to\airlock\.venv\Scripts\airlock.exe serve --profile clean
 ```
 
+Start the clean client in `<projects_root>\target\clean`. Then `project_open()` without arguments detects the project and the role clean. The explicit form also works.
+
 In the clean session:
 
 ```

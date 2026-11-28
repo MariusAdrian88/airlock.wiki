@@ -899,10 +899,26 @@ Set: admin. Flags: clean_safe, always_on.
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
-| `name` | string | required | The project name. |
-| `role` | string | required | `dirty` or `clean`. |
+| `name` | string | empty | The project name. Empty: the project of the client folder. |
+| `role` | string | empty | `dirty` or `clean`. Empty: the role of the client folder. |
 
 A dirty session returns the session line, the binary counts and the first sections of the project map (Purpose, Binaries, Features, up to 1500 tokens). A clean session returns one session line and the clean map (purpose and published specifications). It never opens the index. A server started with a clean profile accepts only `clean`.
+
+When `name` or `role` is empty, the tool takes it from the folder where the client runs. The tool finds that folder in this order:
+
+1. The first `file://` root that the MCP client sends.
+2. The environment variable `CLAUDE_PROJECT_DIR`.
+3. The working folder of the airlock server process.
+
+| Client folder | Detected project and role |
+|---|---|
+| `<projects_root>\<name>\clean` or a folder in it | `<name>`, `clean` |
+| `<projects_root>\<name>` or another folder in it | `<name>`, `dirty` |
+| Outside all projects | None. An empty `name` gives `error need_name`, an empty `role` gives `error need_role`. |
+
+A detected value adds a first line to the answer, for example `detected: project demo, role clean (from <projects_root>\demo\clean)`. The folder in parentheses is shown only for a clean folder, so a clean answer never shows a dirty path.
+
+A client that runs in the clean folder of any project cannot open a dirty session, also not with an explicit `role="dirty"` or the name of another project: the call gives `error wrong_folder`. The deny rules of the clean folder protect only a client that started there, and dirty data must not enter that client. An explicit `role="clean"` from a dirty folder is allowed, because a clean session sees only clean data.
 
 Example 1:
 
@@ -936,9 +952,31 @@ session clean for demo: write the implementation under <projects_root>\demo\clea
 ...
 ```
 
-Example 3, the error lines:
+Example 3, a client started in `<projects_root>\demo\clean`:
 
 ```
+project_open()
+```
+
+```
+detected: project demo, role clean (from <projects_root>\demo\clean)
+session clean for demo: write the implementation under <projects_root>\demo\clean; Specs: 2 published in <projects_root>\demo\clean\specs
+# demo (clean map)
+...
+```
+
+Example 4, the error lines:
+
+```
+project_open()                       # client folder outside all projects
+error need_name: the client folder C:\work is in no project folder. projects: demo, other.
+
+project_open(name="demo")            # same folder, no role
+error need_role: role is dirty or clean; the client folder C:\work is in no project folder.
+
+project_open(role="dirty")           # client started in <projects_root>\demo\clean
+error wrong_folder: the client runs in the clean folder <projects_root>\demo\clean; a dirty session needs a client started outside clean folders.
+
 project_open(name="demo", role="admin")
 error bad_role: role 'admin' is not dirty or clean.
 

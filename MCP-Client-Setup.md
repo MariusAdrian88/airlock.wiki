@@ -179,7 +179,7 @@ The clean side only ever sees specifications. See [Clean-Room Workflow](Clean-Ro
 
 ## The session role
 
-Each session starts unbound. The agent must call `projects`, then `project_open(name, role)`. The role is `dirty` or `clean` and cannot change in a session. A second `project_open` gives `error role_locked`:
+Each session starts unbound. The agent must call `projects`, then `project_open(name, role)`. Both arguments can stay empty when the client runs in a project folder: the tool then takes them from that folder. The role is `dirty` or `clean` and cannot change in a session. A second `project_open` gives `error role_locked`:
 
 ```
 project_open(name="target", role="dirty")
