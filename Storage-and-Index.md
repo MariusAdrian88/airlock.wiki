@@ -59,13 +59,15 @@ A project is a program, not a single file. The program is an installation folder
       index.sqlite         derived index + agent notes + draft specs
       cache\               asm\ (disassembly cache), ilspycmd output, extracted resources
       logs\                project.log
-  clean\                   implementation side (project_open(name, "clean"))
+  clean\                   implementation side (project_open(name, "clean")); the default place, see below
     PROJECT.md             clean map: purpose + published specs only
     specs\                 published specs: <topic>.md files, specs.json, audit-summary.md
     .claude\settings.json  deny rules for the sibling dirty folder
     opencode.json          deny rule for other clients
     .codex\config.toml     permission profile for Codex
 ```
+
+The clean folder can also be outside the project folder. `project_set_clean` or `project_create(clean=...)` store its absolute path in the manifest key `clean_dir`. The layout inside the clean folder stays the same. See [Tools: Map and Admin](Tools-Map-and-Admin#project_set_clean).
 
 ### Meaning of each item
 

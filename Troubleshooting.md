@@ -33,6 +33,11 @@ Quick start for any problem:
 
 | Code | Cause | Fix |
 |---|---|---|
+| `bad_path` | `project_set_clean` or `project_create(clean=)` got a path that is empty, relative, or an existing file. | Give an absolute folder path. |
+| `not_empty` | The new clean folder exists and holds files. | Choose an empty or new folder. |
+| `overlaps` | The new clean folder is inside or around the project folder, the program folder, the airlock data folder, the projects folder or another project. | Choose a folder outside all of them. |
+| `move_failed` | The clean folder could not be moved, for example because a client or an editor holds it open. Nothing changed. | Close what uses the folder and repeat. |
+| `manifest_failed` | The project manifest could not be read or saved during the move. The message says where the folder is. | Correct the file error in the message and repeat. |
 | `unbound` | The session has no project. | Call `projects`, then `project_open` with a name and a role. |
 | `bad_role` | The role is not `dirty` or `clean`. | Use `dirty` or `clean`. |
 | `need_role` | `project_open` got no role, and the client folder does not belong to the named project. | Give `role="dirty"` or `role="clean"`. |

@@ -63,7 +63,7 @@ error unbound: no project is open. No project exists yet.
 
 There is no tool that switches between dirty and clean. A switch cannot remove what the agent context already holds. A dirty to clean switch would fake a clean session. A clean to dirty switch would contaminate one.
 
-- `project_open(name, role)` or a successful `project_create` binds the process once. `project_open()` without arguments takes the project and the role from the client folder: the `clean` folder of a project gives `clean`, any other folder of a project gives `dirty`. A client in a clean folder cannot open a dirty session (`error wrong_folder`). See [Tools: Map and Admin](Tools-Map-and-Admin#project_open).
+- `project_open(name, role)` or a successful `project_create` binds the process once. `project_open()` without arguments takes the project and the role from the client folder: the clean folder of a project gives `clean`, any other folder of a project gives `dirty`. The clean folder is `<projects_root>\<name>\clean`, or the folder that `project_set_clean` chose. A client in a clean folder cannot open a dirty session (`error wrong_folder`). See [Tools: Map and Admin](Tools-Map-and-Admin#project_open).
 - Any later call returns:
 
 ```

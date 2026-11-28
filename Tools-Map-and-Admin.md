@@ -772,6 +772,7 @@ Set: admin. Flags: always_on. Works in an unbound session only. In a bound sessi
 | `option` | string | empty | `A`, `B`, `C` or `D` from the scan. Empty shows the scan table and does not create anything. |
 | `add` | string | empty | Comma list of files (relative path or unique file name) to add to the option. |
 | `remove` | string | empty | Comma list of files to remove from the selection. |
+| `clean` | string | empty | An absolute path for the clean folder, with the same rules as `project_set_clean`. Empty: `<projects_root>\<name>\clean`. |
 
 The tool does not ask the user by MCP elicitation (only `spec_write` with `status=final` and `spec_export` do, see [Tools-Specifications](Tools-Specifications#approval-in-the-client-elicitation)). It needs the project name in the call. A name is turned into a slug. A project folder `<projects_root>\<slug>\` gets the folders `dirty\` and `clean\`, a manifest, and deny rules for the clean folder. All selected PE files are queued. The analysis runs in the background.
 
@@ -998,6 +999,50 @@ error role_locked: this session already showed paths or file names of the analys
 ```
 
 Errors: `bad_role`, `role_locked` (the session is bound already, or it showed paths), `not_found` (lists the projects), `wrong_role` (profile mismatch).
+
+### project_set_clean
+
+Moves the clean folder of the open project to another folder. By default the clean folder is `<projects_root>\<name>\clean`.
+
+Set: admin. Flags: none (not clean_safe, not always_on). Works in a dirty session only. A clean session gets `error wrong_role`, an unbound session gets `error unbound`.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `path` | string | required | The new clean folder: an absolute path to a folder that does not exist yet or is empty. |
+
+The manifest key `clean_dir` holds the chosen folder. Without the key, the project uses the default. Everything that uses the clean folder follows the key: the published specs, the deny rules, the Codex trust, the clean map and the folder detection of `project_open`.
+
+The tool does these steps:
+
+1. It checks the path. The new folder may not be inside or around the project folder, the program folder, the airlock data folder or another project, and it may not contain the projects folder. The default folder `<projects_root>\<name>\clean` is the one allowed exception, so you can move the folder back. On a refusal nothing changes.
+2. It moves the current clean folder, with the specs, the client settings and your implementation files. On the same disk this is one rename. If the rename fails (for example, a client or an editor holds the folder open), the tool returns `error move_failed` and nothing changes. On another disk the tool copies the folder, saves the manifest, then deletes the old folder. If that delete fails, the answer has the line `old clean folder <old> not fully removed: <error>`.
+3. It saves the folder in the manifest. A move back to the default removes the key.
+4. It writes the deny rules and the Codex trust again for the new folder.
+
+```
+project_set_clean(path="D:\work\demo-impl")
+```
+
+```
+clean folder of demo: D:\work\demo-impl (moved from <projects_root>\demo\clean)
+```
+
+The error lines:
+
+```
+project_set_clean(path="demo-impl")
+error bad_path: 'demo-impl' is not an absolute path.
+
+project_set_clean(path="<projects_root>\demo\dirty\impl")
+error overlaps: <projects_root>\demo\dirty\impl is inside or contains the project folder <projects_root>\demo.
+
+project_set_clean(path="D:\work\full")
+error not_empty: D:\work\full is not empty.
+```
+
+`project_create` takes the same choice at creation, with the parameter `clean`.
+
+Close the clean client before the move. On Windows, a client that runs in the folder holds it open, and the move then fails with `error move_failed`. After the move, start the clean client in the new folder.
 
 ### project_info
 
